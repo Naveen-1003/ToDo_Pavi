@@ -36,6 +36,36 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# generated native folders
+# generated native folders (Continuous Native Generation: rebuilt from app.json + plugins/)
 /ios
 /android
+
+# build artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+.gradle/
+build/
+local.properties
+
+# signing keys / secrets
+*.keystore
+*.jks
+.env
+.env.*
+!.env.example
+
+# editors / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+Thumbs.db
+Desktop.ini
+
+# tooling / local-only
+.claude/settings.local.json
+graphify-out/
+*.log
+coverage/
