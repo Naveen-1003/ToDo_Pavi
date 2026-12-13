@@ -47,7 +47,8 @@
           ]
         }
       ],
-      "./plugins/withWindowsCmakeFix"
+      "./plugins/withWindowsCmakeFix",
+      "./plugins/withProguardKeepRules"
     ]
   }
 }
