@@ -8,6 +8,7 @@ export interface ThemeTokens {
   isDark: boolean;
   pageBg: Record<PageKey, string>;
   surface: string;
+  dialogBg: string;
   surfaceBorder: string;
   text: string;
   textMuted: string;
@@ -35,6 +36,7 @@ export const THEMES: Record<ThemeId, ThemeTokens> = {
       settings: '#F9CADC',
     },
     surface: 'rgba(255, 255, 255, 0.88)',
+    dialogBg: '#FFF8FA',
     surfaceBorder: 'rgba(142, 18, 59, 0.16)',
     text: '#4A081E',
     textMuted: '#7A203E',
@@ -60,6 +62,7 @@ export const THEMES: Record<ThemeId, ThemeTokens> = {
       settings: '#FFEDD5',
     },
     surface: 'rgba(255, 255, 255, 0.92)',
+    dialogBg: '#FFFDF4',
     surfaceBorder: 'rgba(154, 52, 18, 0.16)',
     text: '#3A2618',
     textMuted: '#7C4A21',
@@ -85,6 +88,7 @@ export const THEMES: Record<ThemeId, ThemeTokens> = {
       settings: '#0E1729',
     },
     surface: 'rgba(30, 41, 59, 0.90)',
+    dialogBg: '#1E293B',
     surfaceBorder: 'rgba(148, 163, 184, 0.22)',
     text: '#F1F5F9',
     textMuted: '#CBD5E1',
@@ -110,6 +114,7 @@ export const THEMES: Record<ThemeId, ThemeTokens> = {
       settings: '#170A0D',
     },
     surface: 'rgba(43, 16, 22, 0.92)',
+    dialogBg: '#2B1016',
     surfaceBorder: 'rgba(248, 113, 113, 0.24)',
     text: '#FEE2E2',
     textMuted: '#FCA5A5',
@@ -135,6 +140,7 @@ export const THEMES: Record<ThemeId, ThemeTokens> = {
       settings: '#0C101D',
     },
     surface: 'rgba(27, 22, 44, 0.90)',
+    dialogBg: '#1B162C',
     surfaceBorder: 'rgba(94, 234, 212, 0.22)',
     text: '#E2E8F0',
     textMuted: '#CBD5E1',

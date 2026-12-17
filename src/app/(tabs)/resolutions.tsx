@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import {
-  Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +16,7 @@ import {
 import { rebuildResolutionBundles } from '../../notifications/notificationService';
 import { ScreenShell } from '../../components/ScreenShell';
 import { getTheme } from '../../theme/themes';
+import { AnimatedModal, ConfirmDialog } from '../../components/AnimatedModal';
 
 export default function ResolutionsScreen() {
   const resolutions = useAppStore((s) => s.resolutions);
@@ -27,13 +26,15 @@ export default function ResolutionsScreen() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState('');
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
 
   const intervalDays = Number.parseInt(settings.resolution_interval_days || '7', 10) || 7;
   const reminderTime = settings.resolution_reminder_time || '09:00';
 
   const handleCreate = async () => {
     if (!title.trim()) {
-      Alert.alert('Resolution needed', 'Enter something you want to stick to.');
+      setTitleError('Enter a resolution or habit to check in on.');
       return;
     }
     await createResolution(title, intervalDays, reminderTime);
@@ -41,23 +42,18 @@ export default function ResolutionsScreen() {
     await rebuildResolutionBundles(updated, settings);
     await refreshData();
     setTitle('');
+    setTitleError(null);
     setModalOpen(false);
   };
 
-  const handleDelete = (id: string, resTitle: string) => {
-    Alert.alert('Delete resolution?', `Remove "${resTitle}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteResolution(id);
-          const updated = await listResolutions();
-          await rebuildResolutionBundles(updated, settings);
-          await refreshData();
-        },
-      },
-    ]);
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const { id } = pendingDelete;
+    setPendingDelete(null);
+    await deleteResolution(id);
+    const updated = await listResolutions();
+    await rebuildResolutionBundles(updated, settings);
+    await refreshData();
   };
 
   return (
@@ -66,8 +62,16 @@ export default function ResolutionsScreen() {
         <View style={styles.header}>
           <Text style={[styles.title, { color: theme.text }]}>Resolutions</Text>
           <Pressable
-            style={[styles.addBtn, { backgroundColor: theme.primary }]}
-            onPress={() => setModalOpen(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.addBtn,
+              { backgroundColor: theme.primary },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => {
+              setTitleError(null);
+              setModalOpen(true);
+            }}
           >
             <Text style={[styles.addBtnText, { color: theme.primaryText }]}>+ New</Text>
           </Pressable>
@@ -79,9 +83,12 @@ export default function ResolutionsScreen() {
 
         <ScrollView contentContainerStyle={styles.list}>
           {resolutions.length === 0 ? (
-            <Text style={[styles.empty, { color: theme.textMuted }]}>
-              No resolutions yet. Example: &ldquo;I won&rsquo;t eat ice cream hereafter&rdquo;.
-            </Text>
+            <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>No resolutions yet</Text>
+              <Text style={[styles.empty, { color: theme.textMuted }]}>
+                Example: &ldquo;I won&rsquo;t eat ice cream hereafter&rdquo;.
+              </Text>
+            </View>
           ) : (
             resolutions.map((r) => (
               <View
@@ -107,7 +114,12 @@ export default function ResolutionsScreen() {
                     </Text>
                   )}
                 </View>
-                <Pressable onPress={() => handleDelete(r.id, r.title)} style={styles.delBtn}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${r.title}`}
+                  onPress={() => setPendingDelete({ id: r.id, title: r.title })}
+                  style={({ pressed }) => [styles.delBtn, pressed && styles.pressed]}
+                >
                   <Text style={[styles.delText, { color: theme.danger }]}>Delete</Text>
                 </Pressable>
               </View>
@@ -116,31 +128,73 @@ export default function ResolutionsScreen() {
         </ScrollView>
       </View>
 
-      <Modal visible={modalOpen} transparent animationType="slide" onRequestClose={() => setModalOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.isDark ? '#1E293B' : '#FFFFFF' }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>New Resolution</Text>
-            <TextInput
-              style={[styles.input, { borderColor: theme.surfaceBorder, color: theme.text }]}
-              placeholder="e.g. I won't eat ice cream hereafter"
-              placeholderTextColor={theme.textMuted}
-              value={title}
-              onChangeText={setTitle}
-            />
-            <View style={styles.row}>
-              <Pressable style={styles.cancelBtn} onPress={() => setModalOpen(false)}>
-                <Text style={[styles.cancelText, { color: theme.textMuted }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.saveBtn, { backgroundColor: theme.primary }]}
-                onPress={handleCreate}
-              >
-                <Text style={[styles.saveText, { color: theme.primaryText }]}>Save</Text>
-              </Pressable>
-            </View>
-          </View>
+      <AnimatedModal visible={modalOpen} onClose={() => setModalOpen(false)} variant="sheet">
+        <Text style={[styles.modalTitle, { color: theme.text }]}>New Resolution</Text>
+        <Text style={[styles.modalHint, { color: theme.textMuted }]}>
+          Checks in every {intervalDays} day{intervalDays === 1 ? '' : 's'} at {reminderTime}.
+        </Text>
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Commitment</Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.chipBg,
+                borderColor: titleError ? theme.danger : theme.surfaceBorder,
+                color: theme.text,
+              },
+            ]}
+            placeholder="e.g. I won't eat ice cream hereafter"
+            placeholderTextColor={theme.textMuted}
+            value={title}
+            onChangeText={(val) => {
+              setTitle(val);
+              if (titleError) setTitleError(null);
+            }}
+          />
+          {titleError && (
+            <Text style={[styles.errorText, { color: theme.danger }]}>{titleError}</Text>
+          )}
         </View>
-      </Modal>
+        <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.cancelBtn,
+              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => setModalOpen(false)}
+          >
+            <Text style={[styles.cancelText, { color: theme.text }]}>Cancel</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.saveBtn,
+              { backgroundColor: theme.primary },
+              pressed && styles.pressed,
+            ]}
+            onPress={handleCreate}
+          >
+            <Text style={[styles.saveText, { color: theme.primaryText }]}>Save</Text>
+          </Pressable>
+        </View>
+      </AnimatedModal>
+
+      <ConfirmDialog
+        visible={pendingDelete !== null}
+        title="Delete resolution?"
+        message={
+          pendingDelete
+            ? `Remove "${pendingDelete.title}" and rebuild upcoming check-in reminders?`
+            : ''
+        }
+        confirmLabel="Delete"
+        destructive
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+      />
     </ScreenShell>
   );
 }
@@ -150,10 +204,24 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 26 },
   subtitle: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13 },
-  addBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
+  addBtn: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   addBtnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13 },
   list: { gap: 10, paddingBottom: 116 },
-  empty: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, textAlign: 'center', marginTop: 28 },
+  emptyCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyTitle: { fontFamily: 'Fredoka_500Medium', fontSize: 17 },
+  empty: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, textAlign: 'center' },
   card: {
     borderRadius: 18,
     padding: 14,
@@ -173,22 +241,37 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 6,
   },
-  delBtn: { paddingHorizontal: 8, paddingVertical: 6 },
+  delBtn: { minHeight: 44, minWidth: 52, alignItems: 'center', justifyContent: 'center' },
   delText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'flex-end' },
-  modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 },
-  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 22 },
+  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 23 },
+  modalHint: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13 },
+  fieldGroup: { gap: 6 },
+  fieldLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    borderRadius: 14,
+    paddingHorizontal: 14,
     paddingVertical: 12,
     fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 14,
   },
-  row: { flexDirection: 'row', gap: 10 },
-  cancelBtn: { flex: 1, paddingVertical: 12, alignItems: 'center' },
+  errorText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
+  row: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  cancelBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   cancelText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
-  saveBtn: { flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
-  saveText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
+  saveBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14 },
+  pressed: { opacity: 0.84, transform: [{ scale: 0.97 }] },
 });

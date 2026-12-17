@@ -23,6 +23,7 @@ import { ScreenShell } from '../../components/ScreenShell';
 import { getTheme, THEMES } from '../../theme/themes';
 import { ThemeId } from '../../db/schema';
 import { playThemeChime, triggerMoodHaptic } from '../../utils/soundPlayer';
+import { AnimatedModal } from '../../components/AnimatedModal';
 
 const THEME_LIST: ThemeId[] = ['pink', 'joy', 'sad', 'angry', 'fear'];
 
@@ -38,6 +39,7 @@ export default function SettingsScreen() {
   const [nameInput, setNameInput] = useState(settings.user_name);
   const [intervalInput, setIntervalInput] = useState(settings.resolution_interval_days || '7');
   const [timeInput, setTimeInput] = useState(settings.resolution_reminder_time || '09:00');
+  const [pendingImportJson, setPendingImportJson] = useState<string | null>(null);
 
   const handleSelectTheme = async (id: ThemeId) => {
     triggerMoodHaptic(id);
@@ -123,19 +125,7 @@ export default function SettingsScreen() {
       });
       if (picked.canceled || !picked.assets?.[0]) return;
       const raw = await new File(picked.assets[0].uri).text();
-
-      Alert.alert('Import Mode', 'How would you like to restore this backup?', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Merge (Add Missing)',
-          onPress: () => applyImport(raw, 'merge', 'Imported', 'Missing records added and notifications updated.'),
-        },
-        {
-          text: 'Replace All',
-          style: 'destructive',
-          onPress: () => applyImport(raw, 'replace', 'Restored', 'Data replaced from backup and notifications rescheduled.'),
-        },
-      ]);
+      setPendingImportJson(raw);
     } catch (err) {
       Alert.alert('Import failed', err instanceof Error ? err.message : String(err));
     }
@@ -287,6 +277,64 @@ export default function SettingsScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <AnimatedModal
+        visible={pendingImportJson !== null}
+        onClose={() => setPendingImportJson(null)}
+        variant="center"
+      >
+        <Text style={[styles.modalTitle, { color: theme.text }]}>Restore Backup</Text>
+        <Text style={[styles.modalDesc, { color: theme.textMuted }]}>
+          Choose how to import this snapshot onto your device:
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.importOption,
+            { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder },
+            pressed && styles.pressed,
+          ]}
+          onPress={() => {
+            const raw = pendingImportJson;
+            setPendingImportJson(null);
+            if (raw) {
+              applyImport(raw, 'merge', 'Imported', 'Missing records added and notifications updated.');
+            }
+          }}
+        >
+          <Text style={[styles.importOptionTitle, { color: theme.text }]}>Merge (Add Missing)</Text>
+          <Text style={[styles.importOptionSub, { color: theme.textMuted }]}>
+            Keeps your current items and inserts only IDs that don&rsquo;t exist locally.
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.importOption,
+            { backgroundColor: theme.chipBg, borderColor: theme.danger },
+            pressed && styles.pressed,
+          ]}
+          onPress={() => {
+            const raw = pendingImportJson;
+            setPendingImportJson(null);
+            if (raw) {
+              applyImport(raw, 'replace', 'Restored', 'Data replaced from backup and notifications rescheduled.');
+            }
+          }}
+        >
+          <Text style={[styles.importOptionTitle, { color: theme.danger }]}>Replace All</Text>
+          <Text style={[styles.importOptionSub, { color: theme.textMuted }]}>
+            Clears existing tasks, resolutions, and notes before loading the backup.
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.cancelGhost, pressed && styles.pressed]}
+          onPress={() => setPendingImportJson(null)}
+        >
+          <Text style={[styles.cancelGhostText, { color: theme.textMuted }]}>Cancel</Text>
+        </Pressable>
+      </AnimatedModal>
     </ScreenShell>
   );
 }
@@ -326,4 +374,17 @@ const styles = StyleSheet.create({
   btnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
   secondaryBtn: { borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
   secondaryBtnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
+  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 22 },
+  modalDesc: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, lineHeight: 20 },
+  importOption: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    gap: 4,
+  },
+  importOptionTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14 },
+  importOptionSub: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12, lineHeight: 17 },
+  cancelGhost: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  cancelGhostText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
+  pressed: { opacity: 0.84, transform: [{ scale: 0.97 }] },
 });

@@ -28,6 +28,14 @@ const REACTION_CODE: Record<CompanionReactionType, number> = {
   gadget: 4,
 };
 
+const MOOD_CODE: Record<string, number> = {
+  pink: 0,
+  joy: 1,
+  sad: 2,
+  angry: 3,
+  fear: 4,
+};
+
 const MOOD_CAPTION: Record<string, string> = {
   pink: 'Sweet day ahead! Tap me to say hi.',
   joy: 'Feeling unstoppable today!',
@@ -59,16 +67,24 @@ export function DoraemonStage({
   const reduceMotion = settings.reduce_motion === '1';
   const theme = getTheme(settings.active_theme);
 
+  const initialMood = MOOD_CODE[theme.id] ?? 0;
   const { riveFile } = useRiveFile(DORAEMON_RIV);
-  const { instance } = useViewModelInstance(riveFile, { async: true });
+  const { instance } = useViewModelInstance(riveFile, {
+    async: true,
+    onInit: (vmi) => {
+      vmi.numberProperty('mood')?.set(initialMood);
+    },
+  });
   const { setValue: setReaction } = useRiveNumber('reaction', instance);
   const { setValue: setMood } = useRiveNumber('mood', instance);
 
   // Keep latest setters in refs: @rive-app/react-native's useRiveProperty recreates
   // setValue whenever `value` changes, so putting it in effect deps causes an
-  // infinite 0 <-> code flicker loop.
+  // infinite flicker loop.
   const setReactionRef = useRef(setReaction);
   setReactionRef.current = setReaction;
+  const setMoodRef = useRef(setMood);
+  setMoodRef.current = setMood;
 
   const [caption, setCaption] = useState<string | null>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -118,9 +134,7 @@ export function DoraemonStage({
 
   useEffect(() => {
     if (!instance) return;
-    const moodMap: Record<string, number> = { pink: 0, joy: 1, sad: 2, angry: 3, fear: 4 };
-    setMood(moodMap[theme.id] ?? 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setMoodRef.current(MOOD_CODE[theme.id] ?? 0);
   }, [instance, theme.id]);
 
   useEffect(() => {

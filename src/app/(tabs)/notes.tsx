@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +18,7 @@ import {
 import { NoteRow } from '../../db/schema';
 import { ScreenShell } from '../../components/ScreenShell';
 import { getTheme } from '../../theme/themes';
+import { AnimatedModal, ConfirmDialog } from '../../components/AnimatedModal';
 
 export default function NotesScreen() {
   const folders = useAppStore((s) => s.noteFolders);
@@ -32,11 +31,15 @@ export default function NotesScreen() {
   const [search, setSearch] = useState('');
   const [folderModal, setFolderModal] = useState(false);
   const [folderName, setFolderName] = useState('');
+  const [folderError, setFolderError] = useState<string | null>(null);
   const [noteModal, setNoteModal] = useState(false);
   const [editingNote, setEditingNote] = useState<NoteRow | null>(null);
   const [noteTitle, setNoteTitle] = useState('');
   const [noteBody, setNoteBody] = useState('');
   const [noteFolderId, setNoteFolderId] = useState<string | null>(null);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [pendingDeleteFolder, setPendingDeleteFolder] = useState<{ id: string; name: string } | null>(null);
+  const [pendingDeleteNote, setPendingDeleteNote] = useState<{ id: string; title: string } | null>(null);
 
   const folderMap = useMemo(() => {
     const m: Record<string, string> = {};
@@ -62,36 +65,31 @@ export default function NotesScreen() {
   }, [notes, activeFolderId, search, folderMap]);
 
   const handleCreateFolder = async () => {
-    if (!folderName.trim()) return;
+    if (!folderName.trim()) {
+      setFolderError('Please enter a folder name.');
+      return;
+    }
     await createNoteFolder(folderName);
     await refreshData();
     setFolderName('');
+    setFolderError(null);
     setFolderModal(false);
   };
 
-  const handleDeleteFolder = (id: string, name: string) => {
-    Alert.alert(
-      'Delete folder?',
-      `Delete "${name}"? Notes inside will become ungrouped.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            await deleteNoteFolder(id);
-            if (activeFolderId === id) setActiveFolderId('all');
-            await refreshData();
-          },
-        },
-      ]
-    );
+  const confirmDeleteFolder = async () => {
+    if (!pendingDeleteFolder) return;
+    const { id } = pendingDeleteFolder;
+    setPendingDeleteFolder(null);
+    await deleteNoteFolder(id);
+    if (activeFolderId === id) setActiveFolderId('all');
+    await refreshData();
   };
 
   const openNewNote = () => {
     setEditingNote(null);
     setNoteTitle('');
     setNoteBody('');
+    setNoteError(null);
     setNoteFolderId(
       activeFolderId !== 'all' && activeFolderId !== 'ungrouped' ? activeFolderId : null
     );
@@ -102,13 +100,14 @@ export default function NotesScreen() {
     setEditingNote(note);
     setNoteTitle(note.title);
     setNoteBody(note.body);
+    setNoteError(null);
     setNoteFolderId(note.folder_id);
     setNoteModal(true);
   };
 
   const handleSaveNote = async () => {
     if (!noteTitle.trim()) {
-      Alert.alert('Title needed', 'Please enter a note title.');
+      setNoteError('Please enter a note title.');
       return;
     }
     if (editingNote) {
@@ -121,21 +120,16 @@ export default function NotesScreen() {
       await createNote({ title: noteTitle, body: noteBody, folderId: noteFolderId });
     }
     await refreshData();
+    setNoteError(null);
     setNoteModal(false);
   };
 
-  const handleDeleteNote = (id: string) => {
-    Alert.alert('Delete note?', 'This note will be permanently removed.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteNote(id);
-          await refreshData();
-        },
-      },
-    ]);
+  const confirmDeleteNote = async () => {
+    if (!pendingDeleteNote) return;
+    const { id } = pendingDeleteNote;
+    setPendingDeleteNote(null);
+    await deleteNote(id);
+    await refreshData();
   };
 
   return (
@@ -145,13 +139,26 @@ export default function NotesScreen() {
           <Text style={[styles.title, { color: theme.text }]}>Notes</Text>
           <View style={styles.actions}>
             <Pressable
-              style={[styles.secondaryBtn, { backgroundColor: theme.chipBg }]}
-              onPress={() => setFolderModal(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.secondaryBtn,
+                { backgroundColor: theme.chipBg },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => {
+                setFolderError(null);
+                setFolderModal(true);
+              }}
             >
               <Text style={[styles.secondaryBtnText, { color: theme.text }]}>+ Folder</Text>
             </Pressable>
             <Pressable
-              style={[styles.addBtn, { backgroundColor: theme.primary }]}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.addBtn,
+                { backgroundColor: theme.primary },
+                pressed && styles.pressed,
+              ]}
               onPress={openNewNote}
             >
               <Text style={[styles.addBtnText, { color: theme.primaryText }]}>+ Note</Text>
@@ -172,9 +179,11 @@ export default function NotesScreen() {
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
           <Pressable
-            style={[
+            accessibilityRole="button"
+            style={({ pressed }) => [
               styles.chip,
               { backgroundColor: activeFolderId === 'all' ? theme.primary : theme.chipBg },
+              pressed && styles.pressed,
             ]}
             onPress={() => setActiveFolderId('all')}
           >
@@ -188,9 +197,11 @@ export default function NotesScreen() {
             </Text>
           </Pressable>
           <Pressable
-            style={[
+            accessibilityRole="button"
+            style={({ pressed }) => [
               styles.chip,
               { backgroundColor: activeFolderId === 'ungrouped' ? theme.primary : theme.chipBg },
+              pressed && styles.pressed,
             ]}
             onPress={() => setActiveFolderId('ungrouped')}
           >
@@ -208,9 +219,14 @@ export default function NotesScreen() {
             return (
               <Pressable
                 key={f.id}
-                style={[styles.chip, { backgroundColor: active ? theme.primary : theme.chipBg }]}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.chip,
+                  { backgroundColor: active ? theme.primary : theme.chipBg },
+                  pressed && styles.pressed,
+                ]}
                 onPress={() => setActiveFolderId(f.id)}
-                onLongPress={() => handleDeleteFolder(f.id, f.name)}
+                onLongPress={() => setPendingDeleteFolder({ id: f.id, name: f.name })}
               >
                 <Text
                   style={[styles.chipText, { color: active ? theme.primaryText : theme.text }]}
@@ -230,20 +246,34 @@ export default function NotesScreen() {
 
         <ScrollView contentContainerStyle={styles.list}>
           {filteredNotes.length === 0 ? (
-            <Text style={[styles.empty, { color: theme.textMuted }]}>No notes here yet.</Text>
+            <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>No notes here</Text>
+              <Text style={[styles.empty, { color: theme.textMuted }]}>
+                Tap + Note to capture a quick thought or organize with folders.
+              </Text>
+            </View>
           ) : (
             filteredNotes.map((n) => (
               <Pressable
                 key={n.id}
-                style={[
+                style={({ pressed }) => [
                   styles.card,
                   { backgroundColor: theme.surface, borderColor: theme.surfaceBorder },
+                  pressed && { opacity: 0.9 },
                 ]}
                 onPress={() => openEditNote(n)}
               >
                 <View style={styles.cardTop}>
                   <Text style={[styles.noteTitle, { color: theme.text }]}>{n.title}</Text>
-                  <Pressable onPress={() => handleDeleteNote(n.id)}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${n.title}`}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      setPendingDeleteNote({ id: n.id, title: n.title });
+                    }}
+                    style={({ pressed }) => [styles.delBtn, pressed && styles.pressed]}
+                  >
                     <Text style={[styles.delText, { color: theme.danger }]}>Delete</Text>
                   </Pressable>
                 </View>
@@ -268,106 +298,194 @@ export default function NotesScreen() {
         </ScrollView>
       </View>
 
-      <Modal visible={folderModal} transparent animationType="fade" onRequestClose={() => setFolderModal(false)}>
-        <View style={styles.modalBackdropCenter}>
-          <View style={[styles.dialog, { backgroundColor: theme.isDark ? '#1E293B' : '#FFFFFF' }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>New Folder</Text>
-            <TextInput
-              style={[styles.input, { borderColor: theme.surfaceBorder, color: theme.text }]}
-              placeholder="Folder name"
-              placeholderTextColor={theme.textMuted}
-              value={folderName}
-              onChangeText={setFolderName}
-            />
-            <View style={styles.row}>
-              <Pressable style={styles.cancelBtn} onPress={() => setFolderModal(false)}>
-                <Text style={[styles.cancelBtnText, { color: theme.textMuted }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.saveBtn, { backgroundColor: theme.primary }]}
-                onPress={handleCreateFolder}
-              >
-                <Text style={[styles.saveBtnText, { color: theme.primaryText }]}>Create</Text>
-              </Pressable>
-            </View>
-          </View>
+      <AnimatedModal visible={folderModal} onClose={() => setFolderModal(false)} variant="center">
+        <Text style={[styles.modalTitle, { color: theme.text }]}>New Folder</Text>
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Folder name</Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.chipBg,
+                borderColor: folderError ? theme.danger : theme.surfaceBorder,
+                color: theme.text,
+              },
+            ]}
+            placeholder="e.g. Ideas, Groceries, Journal"
+            placeholderTextColor={theme.textMuted}
+            value={folderName}
+            onChangeText={(val) => {
+              setFolderName(val);
+              if (folderError) setFolderError(null);
+            }}
+          />
+          {folderError && (
+            <Text style={[styles.errorText, { color: theme.danger }]}>{folderError}</Text>
+          )}
         </View>
-      </Modal>
+        <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.cancelBtn,
+              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => setFolderModal(false)}
+          >
+            <Text style={[styles.cancelBtnText, { color: theme.text }]}>Cancel</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.saveBtn,
+              { backgroundColor: theme.primary },
+              pressed && styles.pressed,
+            ]}
+            onPress={handleCreateFolder}
+          >
+            <Text style={[styles.saveBtnText, { color: theme.primaryText }]}>Create</Text>
+          </Pressable>
+        </View>
+      </AnimatedModal>
 
-      <Modal visible={noteModal} transparent animationType="slide" onRequestClose={() => setNoteModal(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: theme.isDark ? '#1E293B' : '#FFFFFF' }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>
-              {editingNote ? 'Edit Note' : 'New Note'}
-            </Text>
-            <TextInput
-              style={[styles.input, { borderColor: theme.surfaceBorder, color: theme.text }]}
-              placeholder="Note title"
-              placeholderTextColor={theme.textMuted}
-              value={noteTitle}
-              onChangeText={setNoteTitle}
-            />
-            <TextInput
+      <AnimatedModal visible={noteModal} onClose={() => setNoteModal(false)} variant="sheet">
+        <Text style={[styles.modalTitle, { color: theme.text }]}>
+          {editingNote ? 'Edit Note' : 'New Note'}
+        </Text>
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Title</Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: theme.chipBg,
+                borderColor: noteError ? theme.danger : theme.surfaceBorder,
+                color: theme.text,
+              },
+            ]}
+            placeholder="Note title"
+            placeholderTextColor={theme.textMuted}
+            value={noteTitle}
+            onChangeText={(val) => {
+              setNoteTitle(val);
+              if (noteError) setNoteError(null);
+            }}
+          />
+          {noteError && (
+            <Text style={[styles.errorText, { color: theme.danger }]}>{noteError}</Text>
+          )}
+        </View>
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Content</Text>
+          <TextInput
+            style={[
+              styles.input,
+              styles.multiline,
+              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, color: theme.text },
+            ]}
+            placeholder="Write your note..."
+            placeholderTextColor={theme.textMuted}
+            value={noteBody}
+            onChangeText={setNoteBody}
+            multiline
+          />
+        </View>
+        <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Assign to folder</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.chip,
+              { backgroundColor: noteFolderId === null ? theme.primary : theme.chipBg },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => setNoteFolderId(null)}
+          >
+            <Text
               style={[
-                styles.input,
-                styles.multiline,
-                { borderColor: theme.surfaceBorder, color: theme.text },
+                styles.chipText,
+                { color: noteFolderId === null ? theme.primaryText : theme.text },
               ]}
-              placeholder="Write your note..."
-              placeholderTextColor={theme.textMuted}
-              value={noteBody}
-              onChangeText={setNoteBody}
-              multiline
-            />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>Assign to folder:</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+            >
+              Ungrouped
+            </Text>
+          </Pressable>
+          {folders.map((f) => {
+            const active = noteFolderId === f.id;
+            return (
               <Pressable
-                style={[
+                key={f.id}
+                accessibilityRole="button"
+                style={({ pressed }) => [
                   styles.chip,
-                  { backgroundColor: noteFolderId === null ? theme.primary : theme.chipBg },
+                  { backgroundColor: active ? theme.primary : theme.chipBg },
+                  pressed && styles.pressed,
                 ]}
-                onPress={() => setNoteFolderId(null)}
+                onPress={() => setNoteFolderId(f.id)}
               >
                 <Text
-                  style={[
-                    styles.chipText,
-                    { color: noteFolderId === null ? theme.primaryText : theme.text },
-                  ]}
+                  style={[styles.chipText, { color: active ? theme.primaryText : theme.text }]}
                 >
-                  Ungrouped
+                  {f.name}
                 </Text>
               </Pressable>
-              {folders.map((f) => {
-                const active = noteFolderId === f.id;
-                return (
-                  <Pressable
-                    key={f.id}
-                    style={[styles.chip, { backgroundColor: active ? theme.primary : theme.chipBg }]}
-                    onPress={() => setNoteFolderId(f.id)}
-                  >
-                    <Text
-                      style={[styles.chipText, { color: active ? theme.primaryText : theme.text }]}
-                    >
-                      {f.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <View style={styles.row}>
-              <Pressable style={styles.cancelBtn} onPress={() => setNoteModal(false)}>
-                <Text style={[styles.cancelBtnText, { color: theme.textMuted }]}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.saveBtn, { backgroundColor: theme.primary }]}
-                onPress={handleSaveNote}
-              >
-                <Text style={[styles.saveBtnText, { color: theme.primaryText }]}>Save</Text>
-              </Pressable>
-            </View>
-          </View>
+            );
+          })}
+        </ScrollView>
+        <View style={[styles.row, styles.actionRow]}>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.cancelBtn,
+              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => setNoteModal(false)}
+          >
+            <Text style={[styles.cancelBtnText, { color: theme.text }]}>Cancel</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.saveBtn,
+              { backgroundColor: theme.primary },
+              pressed && styles.pressed,
+            ]}
+            onPress={handleSaveNote}
+          >
+            <Text style={[styles.saveBtnText, { color: theme.primaryText }]}>Save</Text>
+          </Pressable>
         </View>
-      </Modal>
+      </AnimatedModal>
+
+      <ConfirmDialog
+        visible={pendingDeleteFolder !== null}
+        title="Delete folder?"
+        message={
+          pendingDeleteFolder
+            ? `Delete "${pendingDeleteFolder.name}"? Notes inside will remain safe and become ungrouped.`
+            : ''
+        }
+        confirmLabel="Delete Folder"
+        destructive
+        onCancel={() => setPendingDeleteFolder(null)}
+        onConfirm={confirmDeleteFolder}
+      />
+
+      <ConfirmDialog
+        visible={pendingDeleteNote !== null}
+        title="Delete note?"
+        message={
+          pendingDeleteNote
+            ? `Permanently remove "${pendingDeleteNote.title}"?`
+            : ''
+        }
+        confirmLabel="Delete"
+        destructive
+        onCancel={() => setPendingDeleteNote(null)}
+        onConfirm={confirmDeleteNote}
+      />
     </ScreenShell>
   );
 }
@@ -377,27 +495,55 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 26 },
   actions: { flexDirection: 'row', gap: 8 },
-  addBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
+  addBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   addBtnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13 },
-  secondaryBtn: { paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 },
+  secondaryBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   secondaryBtnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13 },
   search: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 14,
   },
-  chipRow: { flexGrow: 0, maxHeight: 40 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, marginRight: 8 },
+  chipRow: { flexGrow: 0, maxHeight: 44 },
+  chip: {
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    marginRight: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   chipText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   hint: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12 },
   list: { gap: 10, paddingBottom: 116 },
-  empty: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, textAlign: 'center', marginTop: 24 },
+  emptyCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyTitle: { fontFamily: 'Fredoka_500Medium', fontSize: 17 },
+  empty: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, textAlign: 'center' },
   card: { borderRadius: 18, padding: 14, borderWidth: 1, gap: 6 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   noteTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, flex: 1 },
+  delBtn: { minHeight: 36, minWidth: 52, alignItems: 'flex-end', justifyContent: 'center' },
   delText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   folderBadge: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
@@ -408,28 +554,36 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   noteBody: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, lineHeight: 19 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'flex-end' },
-  modalBackdropCenter: {
-    flex: 1,
-    backgroundColor: 'rgba(15,23,42,0.45)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  dialog: { borderRadius: 20, padding: 20, gap: 12 },
-  modalCard: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 },
-  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 22 },
+  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 23 },
+  fieldGroup: { gap: 6 },
+  fieldLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 14,
   },
-  multiline: { minHeight: 110, textAlignVertical: 'top' },
+  multiline: { minHeight: 112, textAlignVertical: 'top' },
+  errorText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   row: { flexDirection: 'row', gap: 10 },
-  cancelBtn: { flex: 1, paddingVertical: 12, alignItems: 'center' },
+  actionRow: { marginTop: 4 },
+  cancelBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   cancelBtnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
-  saveBtn: { flex: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
-  saveBtnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
+  saveBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14 },
+  pressed: { opacity: 0.84, transform: [{ scale: 0.97 }] },
 });

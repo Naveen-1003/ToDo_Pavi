@@ -53,7 +53,11 @@ export default function HomeScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Switch mood theme, current ${THEMES[theme.id].label}`}
-            style={[styles.moodPill, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}
+            style={({ pressed }) => [
+              styles.moodPill,
+              { backgroundColor: theme.surface, borderColor: theme.surfaceBorder },
+              pressed && { opacity: 0.84, transform: [{ scale: 0.96 }] },
+            ]}
             onPress={cycleTheme}
           >
             <View style={[styles.moodDot, { backgroundColor: theme.accent }]} />
@@ -99,7 +103,11 @@ export default function HomeScreen() {
               return (
                 <Pressable
                   key={cell.dateKey}
-                  style={[styles.cell, isSelected && { backgroundColor: theme.primary }]}
+                  style={({ pressed }) => [
+                    styles.cell,
+                    isSelected && { backgroundColor: theme.primary },
+                    pressed && { opacity: 0.8 },
+                  ]}
                   onPress={() => setSelectedKey(cell.dateKey!)}
                 >
                   <Text

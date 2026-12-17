@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useAppStore } from '../store/useAppStore';
 import { isResolutionDue } from '../utils/reminderMath';
 import {
@@ -8,6 +9,9 @@ import {
   listResolutions,
 } from '../services/resolutionService';
 import { rebuildResolutionBundles } from '../notifications/notificationService';
+import { getTheme } from '../theme/themes';
+import { AnimatedModal } from './AnimatedModal';
+import { triggerMoodHaptic } from '../utils/soundPlayer';
 
 export function ResolutionCheckInModal() {
   const resolutions = useAppStore((s) => s.resolutions);
@@ -15,6 +19,7 @@ export function ResolutionCheckInModal() {
   const refreshData = useAppStore((s) => s.refreshData);
   const triggerCelebration = useAppStore((s) => s.triggerCelebration);
   const onboardingDone = settings.onboarding_done === '1';
+  const theme = getTheme(settings.active_theme);
 
   const [feedback, setFeedback] = useState<{ type: 'yes' | 'no'; message: string } | null>(null);
   // Bumped on app resume so a resolution that became due while backgrounded is re-evaluated
@@ -34,20 +39,20 @@ export function ResolutionCheckInModal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolutions, onboardingDone, resumeTick]);
 
-  if (!dueResolution && !feedback) return null;
-
+  const isVisible = Boolean(dueResolution || feedback);
   const intervalDays = Number.parseInt(settings.resolution_interval_days || '7', 10) || 7;
   const reminderTime = settings.resolution_reminder_time || '09:00';
 
   const handleAnswer = async (answer: 'yes' | 'no') => {
     if (!dueResolution) return;
+    triggerMoodHaptic(theme.id);
     await answerResolution(dueResolution.id, answer, intervalDays, reminderTime);
     const updated = await listResolutions();
     await rebuildResolutionBundles(updated, settings);
     await refreshData();
     triggerCelebration(answer === 'yes' ? 'res_yes' : 'res_no', answer === 'yes');
-    // "Yes" is celebrated by the root overlay (which says "Keep it up!"); a Modal here would
-    // render on top of it and hide the confetti + companion, so only "No" gets a dialog.
+    // "Yes" is celebrated by the root overlay; a Modal here would render on top of it
+    // and hide the confetti + companion, so only "No" gets a follow-up dialog.
     if (answer === 'no') {
       setFeedback({
         type: 'no',
@@ -63,91 +68,171 @@ export function ResolutionCheckInModal() {
   };
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={feedback ? () => setFeedback(null) : handleDismiss}>
-      <View style={styles.backdrop}>
-        <View style={styles.dialog}>
-          {feedback ? (
-            <>
-              <Text style={styles.title}>You can do it!</Text>
-              <Text style={styles.body}>{feedback.message}</Text>
-              <Pressable style={styles.primaryBtn} onPress={() => setFeedback(null)}>
-                <Text style={styles.primaryBtnText}>
-                  {dueResolution ? 'Next Resolution' : 'Done'}
-                </Text>
-              </Pressable>
-            </>
-          ) : dueResolution ? (
-            <>
-              <Text style={styles.title}>Resolution Check-In</Text>
-              <Text style={styles.question}>Are you following: &ldquo;{dueResolution.title}&rdquo;?</Text>
-              <View style={styles.row}>
-                <Pressable style={styles.yesBtn} onPress={() => handleAnswer('yes')}>
-                  <Text style={styles.btnText}>Yes</Text>
-                </Pressable>
-                <Pressable style={styles.noBtn} onPress={() => handleAnswer('no')}>
-                  <Text style={styles.btnText}>No</Text>
-                </Pressable>
-              </View>
-              <Pressable style={styles.dismissBtn} onPress={handleDismiss}>
-                <Text style={styles.dismissText}>Remind me tomorrow</Text>
-              </Pressable>
-            </>
-          ) : null}
+    <AnimatedModal
+      visible={isVisible}
+      onClose={feedback ? () => setFeedback(null) : handleDismiss}
+      variant="center"
+    >
+      {feedback ? (
+        <View style={styles.content}>
+          <View style={[styles.iconBadge, { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder }]}>
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+              <Circle cx={12} cy={12} r={9} stroke={theme.accent} strokeWidth={2} />
+              <Path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" stroke={theme.accent} strokeWidth={2} strokeLinecap="round" />
+              <Circle cx={9} cy={10} r={1} fill={theme.accent} />
+              <Circle cx={15} cy={10} r={1} fill={theme.accent} />
+            </Svg>
+          </View>
+          <Text style={[styles.title, { color: theme.text }]}>You can do it!</Text>
+          <Text style={[styles.body, { color: theme.textMuted }]}>{feedback.message}</Text>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              { backgroundColor: theme.primary },
+              pressed && styles.pressed,
+            ]}
+            onPress={() => setFeedback(null)}
+          >
+            <Text style={[styles.primaryBtnText, { color: theme.primaryText }]}>
+              {dueResolution ? 'Next Resolution' : 'Done'}
+            </Text>
+          </Pressable>
         </View>
-      </View>
-    </Modal>
+      ) : dueResolution ? (
+        <View style={styles.content}>
+          <View style={[styles.iconBadge, { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder }]}>
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+              <Circle cx={12} cy={12} r={9} stroke={theme.primary} strokeWidth={2} />
+              <Path d="M12 7.5v5l3.2 2" stroke={theme.primary} strokeWidth={2} strokeLinecap="round" />
+            </Svg>
+          </View>
+          <Text style={[styles.title, { color: theme.text }]}>Resolution Check-In</Text>
+          <Text style={[styles.promptLead, { color: theme.textMuted }]}>
+            Are you still following this commitment?
+          </Text>
+          <View
+            style={[
+              styles.quoteBox,
+              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder },
+            ]}
+          >
+            <Text style={[styles.question, { color: theme.text }]}>
+              {dueResolution.title}
+            </Text>
+          </View>
+          <View style={styles.row}>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.actionBtn,
+                { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => handleAnswer('no')}
+            >
+              <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Not yet</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.actionBtn,
+                { backgroundColor: theme.primary },
+                pressed && styles.pressed,
+              ]}
+              onPress={() => handleAnswer('yes')}
+            >
+              <Text style={[styles.primaryBtnText, { color: theme.primaryText }]}>Yes, I am!</Text>
+            </Pressable>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.dismissBtn, pressed && styles.pressed]}
+            onPress={handleDismiss}
+          >
+            <Text style={[styles.dismissText, { color: theme.textMuted }]}>Remind me tomorrow</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </AnimatedModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+  content: {
+    gap: 12,
+  },
+  iconBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
-  dialog: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 22,
-    gap: 14,
+  title: {
+    fontFamily: 'Fredoka_600SemiBold',
+    fontSize: 23,
   },
-  title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 22, color: '#0F172A' },
+  promptLead: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 13,
+  },
+  quoteBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
   question: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 16,
-    lineHeight: 23,
-    color: '#1E293B',
+    lineHeight: 22,
   },
   body: {
     fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 15,
     lineHeight: 22,
-    color: '#334155',
   },
-  row: { flexDirection: 'row', gap: 10 },
-  yesBtn: {
-    flex: 1,
-    backgroundColor: '#059669',
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
+  row: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
   },
-  noBtn: {
+  actionBtn: {
     flex: 1,
-    backgroundColor: '#D97706',
-    borderRadius: 12,
-    paddingVertical: 13,
+    minHeight: 48,
+    borderRadius: 14,
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
   },
   primaryBtn: {
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
-    paddingVertical: 13,
+    minHeight: 48,
+    borderRadius: 14,
     alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
   },
-  btnText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#FFFFFF' },
-  primaryBtnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 15, color: '#FFFFFF' },
-  dismissBtn: { paddingVertical: 8, alignItems: 'center' },
-  dismissText: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13, color: '#64748B' },
+  primaryBtnText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 15,
+  },
+  secondaryBtnText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 15,
+  },
+  dismissBtn: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dismissText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 13,
+  },
+  pressed: {
+    opacity: 0.84,
+    transform: [{ scale: 0.97 }],
+  },
 });
