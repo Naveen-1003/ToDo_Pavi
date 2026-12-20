@@ -8,6 +8,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useAppStore } from '../store/useAppStore';
 import { getTheme } from '../theme/themes';
+import { withAlpha } from '../theme/colors';
+import { CollarHeader, DoraBell } from './doraemon';
 import { DoraemonStage } from './DoraemonStage';
 
 /**
@@ -31,7 +33,7 @@ export function CelebrationCharacterOverlay() {
       progress.value = 1;
     } else {
       progress.value = 0;
-      progress.value = withSpring(1, { damping: 14, stiffness: 170 });
+      progress.value = withSpring(1, { damping: 10, stiffness: 160, mass: 0.9 });
     }
 
     const exitTimer = setTimeout(() => {
@@ -50,10 +52,11 @@ export function CelebrationCharacterOverlay() {
   }, [celebrationNonce, reduceMotion, progress]);
 
   const cardStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
+    opacity: Math.min(1, Math.max(0, progress.value * 1.5)),
     transform: [
-      { translateY: (1 - progress.value) * 36 },
-      { scale: 0.88 + 0.12 * progress.value },
+      { translateY: (1 - progress.value) * 70 },
+      { scale: 0.8 + 0.2 * progress.value },
+      { rotate: `${(1 - Math.min(1, progress.value)) * 4}deg` },
     ],
   }));
 
@@ -69,11 +72,16 @@ export function CelebrationCharacterOverlay() {
           styles.card,
           cardStyle,
           {
-            backgroundColor: theme.isDark ? 'rgba(15,23,42,0.94)' : 'rgba(255,255,255,0.96)',
-            borderColor: theme.accent,
+            backgroundColor: theme.dialogBg,
+            borderColor: withAlpha(theme.primary, 0.5),
           },
         ]}
       >
+        <View
+          pointerEvents="none"
+          style={[styles.stitch, { borderColor: withAlpha(theme.primary, 0.2) }]}
+        />
+        <CollarHeader key={celebrationNonce} delay={200} />
         <Text style={[styles.title, { color: theme.text }]}>{message}</Text>
         <DoraemonStage
           forcedReaction={lastReaction === 'res_yes' ? 'res_yes' : 'task_done'}
@@ -81,6 +89,7 @@ export function CelebrationCharacterOverlay() {
           height={180}
           interactive={false}
           hideBubble
+          fallback={<DoraBell size={58} delay={120} />}
         />
       </Animated.View>
     </View>
@@ -99,19 +108,26 @@ const styles = StyleSheet.create({
     paddingBottom: 96,
     paddingHorizontal: 24,
   },
-  hidden: {
-    transform: [{ translateY: 1600 }],
-  },
   card: {
     width: '100%',
     maxWidth: 300,
-    borderRadius: 24,
+    borderRadius: 28,
     borderWidth: 2,
-    paddingTop: 14,
+    paddingTop: 34,
     paddingHorizontal: 12,
     paddingBottom: 8,
     alignItems: 'center',
     elevation: 10,
+  },
+  stitch: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    right: 6,
+    bottom: 6,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
   },
   title: {
     fontFamily: 'Fredoka_600SemiBold',

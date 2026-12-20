@@ -139,6 +139,5 @@ CREATE INDEX idx_sched_entity ON scheduled_notifications(entity_type, entity_id)
 - **Phase 4 — Remaining 4 Mood Themes:** Joy, Sad, Angry, Fear + Home Mood Pill + real-phone GPU check.
 - **Phase 5 — Companion Arc Navbar:** Custom `<Tabs tabBar>` with keyboard hide, back-button close, bottom padding, and accessibility labels.
 - **Phase 6 — Doraemon Rive Rig & Celebrations:** Rig Doraemon (`CompanionVM` with 1-frame reset for one-shots), wire Jump-Smile-Thumbs-Up + root Skia confetti pour to task completion & resolution `"Yes"`.
-- **Phase 7 — Teddy & Hello Kitty:** Rig & integrate Teddy and Hello Kitty using the same `CompanionVM` contract + character selector in Settings.
 
 ---

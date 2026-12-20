@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  FadeIn,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -51,6 +52,8 @@ interface DoraemonStageProps {
   interactive?: boolean;
   hideBubble?: boolean;
   pausedOverride?: boolean;
+  /** Shown (centred) until the Rive file has loaded, then replaced by a fade-in. */
+  fallback?: ReactNode;
 }
 
 export function DoraemonStage({
@@ -60,6 +63,7 @@ export function DoraemonStage({
   interactive = true,
   hideBubble = false,
   pausedOverride = false,
+  fallback,
 }: DoraemonStageProps) {
   const settings = useAppStore((s) => s.settings);
   const reactionNonce = useAppStore((s) => s.reactionNonce);
@@ -205,16 +209,23 @@ export function DoraemonStage({
 
       <Animated.View style={[styles.stage, stageAnimStyle, { height }]}>
         {riveFile && instance ? (
-          <RiveView
-            file={riveFile}
-            artboardName="Doraemon"
-            stateMachineName="State Machine 1"
-            dataBind={instance}
-            fit={Fit.Contain}
-            autoPlay
-            paused={reduceMotion || pausedOverride}
+          <Animated.View
+            entering={reduceMotion ? undefined : FadeIn.duration(260)}
             style={styles.rive}
-          />
+          >
+            <RiveView
+              file={riveFile}
+              artboardName="Doraemon"
+              stateMachineName="State Machine 1"
+              dataBind={instance}
+              fit={Fit.Contain}
+              autoPlay
+              paused={reduceMotion || pausedOverride}
+              style={styles.rive}
+            />
+          </Animated.View>
+        ) : fallback ? (
+          <View style={styles.fallback}>{fallback}</View>
         ) : null}
       </Animated.View>
     </Pressable>
@@ -239,5 +250,14 @@ const styles = StyleSheet.create({
   },
   rive: {
     flex: 1,
+  },
+  fallback: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

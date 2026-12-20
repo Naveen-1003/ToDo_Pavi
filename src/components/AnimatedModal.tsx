@@ -1,13 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -18,24 +10,31 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppStore } from '../store/useAppStore';
 import { getTheme } from '../theme/themes';
+import { withAlpha } from '../theme/colors';
+import { CollarHeader, DoraActions, DoraFace, DoraMood } from './doraemon';
 
 interface AnimatedModalProps {
   visible: boolean;
   onClose: () => void;
   variant?: 'center' | 'sheet';
   dismissible?: boolean;
+  /** Mascot shown on top of centre dialogs. Sheets always get the collar + bell. */
+  mascot?: DoraMood | 'none';
   children: ReactNode;
 }
 
 /**
- * Shared theme-aware modal and bottom-sheet container with Reanimated backdrop
- * fade, exponential ease-out / spring entrance, keyboard avoidance, and safe-area padding.
+ * Shared Doraemon-themed modal / bottom-sheet container.
+ *  - centre dialogs: Doraemon's face pops out over the top edge
+ *  - sheets: a collar strap with a swinging bell crowns the top edge
+ * The card springs out of the screen like a gadget from the 4D pocket.
  */
 export function AnimatedModal({
   visible,
   onClose,
   variant = 'sheet',
   dismissible = true,
+  mascot = 'happy',
   children,
 }: AnimatedModalProps) {
   const insets = useSafeAreaInsets();
@@ -52,12 +51,9 @@ export function AnimatedModal({
       if (reduceMotion) {
         progress.value = 1;
       } else if (variant === 'center') {
-        progress.value = withSpring(1, { damping: 20, stiffness: 260, mass: 0.9 });
+        progress.value = withSpring(1, { damping: 13, stiffness: 210, mass: 0.85 });
       } else {
-        progress.value = withTiming(1, {
-          duration: 250,
-          easing: Easing.out(Easing.cubic),
-        });
+        progress.value = withSpring(1, { damping: 19, stiffness: 230, mass: 0.9 });
       }
       return;
     }
@@ -70,36 +66,40 @@ export function AnimatedModal({
     }
 
     progress.value = withTiming(0, {
-      duration: 160,
+      duration: 170,
       easing: Easing.in(Easing.cubic),
     });
-    const t = setTimeout(() => setRendered(false), 170);
+    const t = setTimeout(() => setRendered(false), 180);
     return () => clearTimeout(t);
   }, [visible, rendered, reduceMotion, variant, progress]);
 
   const backdropStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
+    opacity: Math.min(1, Math.max(0, progress.value)),
   }));
 
   const cardStyle = useAnimatedStyle(() => {
+    const p = progress.value;
     if (variant === 'center') {
       return {
-        opacity: progress.value,
+        opacity: Math.min(1, Math.max(0, p * 1.5)),
         transform: [
-          { translateY: (1 - progress.value) * 14 },
-          { scale: 0.92 + 0.08 * progress.value },
+          { translateY: (1 - p) * 26 },
+          { scale: 0.8 + 0.2 * p },
+          { rotate: `${(1 - Math.min(1, p)) * -2.5}deg` },
         ],
       };
     }
     return {
-      opacity: Math.min(1, progress.value * 1.4),
-      transform: [{ translateY: (1 - progress.value) * 90 }],
+      opacity: Math.min(1, Math.max(0, p * 1.6)),
+      transform: [{ translateY: (1 - p) * 120 }],
     };
   });
 
   if (!rendered) return null;
 
-  const scrimColor = theme.isDark ? 'rgba(2, 6, 23, 0.72)' : 'rgba(15, 23, 42, 0.48)';
+  const scrimColor = theme.isDark ? 'rgba(2, 6, 23, 0.74)' : 'rgba(15, 23, 42, 0.5)';
+  const isCenter = variant === 'center';
+  const showMascot = isCenter && mascot !== 'none';
 
   return (
     <Modal
@@ -111,11 +111,7 @@ export function AnimatedModal({
     >
       <View style={styles.root}>
         <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            backdropStyle,
-            { backgroundColor: scrimColor },
-          ]}
+          style={[StyleSheet.absoluteFill, backdropStyle, { backgroundColor: scrimColor }]}
         >
           <Pressable
             style={StyleSheet.absoluteFill}
@@ -127,26 +123,36 @@ export function AnimatedModal({
 
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={variant === 'center' ? styles.centerWrap : styles.sheetWrap}
+          style={isCenter ? styles.centerWrap : styles.sheetWrap}
           pointerEvents="box-none"
         >
           <Animated.View
             style={[
-              variant === 'center' ? styles.centerCard : styles.sheetCard,
+              isCenter ? styles.centerCard : styles.sheetCard,
               cardStyle,
               {
                 backgroundColor: theme.dialogBg,
-                borderColor: theme.surfaceBorder,
-                paddingBottom:
-                  variant === 'sheet' ? Math.max(20, insets.bottom + 14) : 22,
+                borderColor: withAlpha(theme.primary, 0.42),
+                paddingTop: isCenter ? (showMascot ? 52 : 24) : 40,
+                paddingBottom: !isCenter ? Math.max(22, insets.bottom + 16) : 22,
               },
             ]}
           >
-            {variant === 'sheet' && (
-              <View style={styles.handleWrap}>
-                <View style={[styles.handle, { backgroundColor: theme.surfaceBorder }]} />
+            {/* stitched inner border, like the seam on Doraemon's pocket */}
+            <View
+              pointerEvents="none"
+              style={[
+                styles.stitch,
+                isCenter ? styles.stitchCenter : styles.stitchSheet,
+                { borderColor: withAlpha(theme.primary, 0.2) },
+              ]}
+            />
+            {showMascot && (
+              <View pointerEvents="none" style={styles.mascotSlot}>
+                <DoraFace size={78} mood={mascot} delay={120} />
               </View>
             )}
+            {!isCenter && <CollarHeader />}
             {children}
           </Animated.View>
         </KeyboardAvoidingView>
@@ -180,37 +186,22 @@ export function ConfirmDialog({
   const settings = useAppStore((s) => s.settings);
   const theme = getTheme(settings.active_theme);
 
-  const confirmBg = destructive ? theme.danger : theme.primary;
-  const confirmText = destructive ? '#FFFFFF' : theme.primaryText;
-
   return (
-    <AnimatedModal visible={visible} onClose={onCancel} variant="center">
+    <AnimatedModal
+      visible={visible}
+      onClose={onCancel}
+      variant="center"
+      mascot={destructive ? 'worried' : 'happy'}
+    >
       <Text style={[styles.confirmTitle, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.confirmBody, { color: theme.textMuted }]}>{message}</Text>
-      <View style={styles.confirmActions}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onCancel}
-          style={({ pressed }) => [
-            styles.confirmBtn,
-            { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.confirmBtnText, { color: theme.text }]}>{cancelLabel}</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onConfirm}
-          style={({ pressed }) => [
-            styles.confirmBtn,
-            { backgroundColor: confirmBg },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.confirmBtnText, { color: confirmText }]}>{confirmLabel}</Text>
-        </Pressable>
-      </View>
+      <DoraActions
+        cancelLabel={cancelLabel}
+        confirmLabel={confirmLabel}
+        destructive={destructive}
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      />
     </AnimatedModal>
   );
 }
@@ -232,61 +223,53 @@ const styles = StyleSheet.create({
   centerCard: {
     width: '100%',
     maxWidth: 380,
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingTop: 22,
+    borderRadius: 28,
+    borderWidth: 2,
     paddingHorizontal: 22,
-    gap: 14,
-    elevation: 16,
-  },
-  sheetCard: {
-    width: '100%',
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    paddingTop: 10,
-    paddingHorizontal: 20,
     gap: 14,
     elevation: 18,
   },
-  handleWrap: {
-    alignItems: 'center',
-    paddingBottom: 2,
+  sheetCard: {
+    width: '100%',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    borderWidth: 2,
+    borderBottomWidth: 0,
+    paddingHorizontal: 20,
+    gap: 14,
+    elevation: 20,
   },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
+  stitch: {
+    position: 'absolute',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+  },
+  stitchCenter: { top: 7, left: 7, right: 7, bottom: 7, borderRadius: 22 },
+  stitchSheet: {
+    top: 7,
+    left: 7,
+    right: 7,
+    bottom: 0,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderBottomWidth: 0,
+  },
+  mascotSlot: {
+    position: 'absolute',
+    top: -46,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
   },
   confirmTitle: {
     fontFamily: 'Fredoka_600SemiBold',
-    fontSize: 22,
+    fontSize: 23,
+    textAlign: 'center',
   },
   confirmBody: {
     fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 14,
     lineHeight: 21,
-  },
-  confirmActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
-  },
-  confirmBtn: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  confirmBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 14,
-  },
-  pressed: {
-    opacity: 0.84,
-    transform: [{ scale: 0.97 }],
+    textAlign: 'center',
   },
 });

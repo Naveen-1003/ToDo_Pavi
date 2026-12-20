@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useAppStore } from '../../store/useAppStore';
@@ -15,8 +13,11 @@ import {
 } from '../../services/resolutionService';
 import { rebuildResolutionBundles } from '../../notifications/notificationService';
 import { ScreenShell } from '../../components/ScreenShell';
+import { withAlpha } from '../../theme/colors';
 import { getTheme } from '../../theme/themes';
 import { AnimatedModal, ConfirmDialog } from '../../components/AnimatedModal';
+import { PressableScale, Reveal } from '../../components/motion';
+import { DoraActions, DoraInput, EmptyState } from '../../components/doraemon';
 
 export default function ResolutionsScreen() {
   const resolutions = useAppStore((s) => s.resolutions);
@@ -61,7 +62,7 @@ export default function ResolutionsScreen() {
       <View style={styles.container}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: theme.text }]}>Resolutions</Text>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.addBtn,
@@ -74,30 +75,41 @@ export default function ResolutionsScreen() {
             }}
           >
             <Text style={[styles.addBtnText, { color: theme.primaryText }]}>+ New</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         <Text style={[styles.subtitle, { color: theme.textMuted }]}>
           Check-in cadence: every {intervalDays} day{intervalDays === 1 ? '' : 's'} at {reminderTime}
         </Text>
 
-        <ScrollView contentContainerStyle={styles.list}>
+        <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {resolutions.length === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>No resolutions yet</Text>
-              <Text style={[styles.empty, { color: theme.textMuted }]}>
-                Example: &ldquo;I won&rsquo;t eat ice cream hereafter&rdquo;.
-              </Text>
-            </View>
+            <Reveal style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
+              <EmptyState
+                title="No resolutions yet"
+                message="Example: “I won’t eat ice cream hereafter”."
+              />
+            </Reveal>
           ) : (
-            resolutions.map((r) => (
-              <View
+            resolutions.map((r, i) => (
+              <Reveal
                 key={r.id}
+                index={i}
+                list
                 style={[
                   styles.card,
-                  { backgroundColor: theme.surface, borderColor: theme.surfaceBorder },
+                  { backgroundColor: theme.surface, borderColor: theme.surfaceBorder, borderBottomColor: withAlpha(theme.primary, 0.3) },
                 ]}
               >
+                <View
+                  style={[
+                    styles.statusBar,
+                    {
+                      backgroundColor:
+                        r.last_answer === 'yes' ? theme.success : r.last_answer === 'no' ? theme.danger : theme.accent,
+                    },
+                  ]}
+                />
                 <View style={styles.cardBody}>
                   <Text style={[styles.resTitle, { color: theme.text }]}>{r.title}</Text>
                   <Text style={[styles.meta, { color: theme.textMuted }]}>
@@ -114,15 +126,15 @@ export default function ResolutionsScreen() {
                     </Text>
                   )}
                 </View>
-                <Pressable
+                <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={`Delete ${r.title}`}
                   onPress={() => setPendingDelete({ id: r.id, title: r.title })}
-                  style={({ pressed }) => [styles.delBtn, pressed && styles.pressed]}
+                  style={[styles.delBtn, { borderColor: withAlpha(theme.danger, 0.45) }]}
                 >
                   <Text style={[styles.delText, { color: theme.danger }]}>Delete</Text>
-                </Pressable>
-              </View>
+                </PressableScale>
+              </Reveal>
             ))
           )}
         </ScrollView>
@@ -135,17 +147,9 @@ export default function ResolutionsScreen() {
         </Text>
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Commitment</Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.chipBg,
-                borderColor: titleError ? theme.danger : theme.surfaceBorder,
-                color: theme.text,
-              },
-            ]}
+          <DoraInput
+            error={Boolean(titleError)}
             placeholder="e.g. I won't eat ice cream hereafter"
-            placeholderTextColor={theme.textMuted}
             value={title}
             onChangeText={(val) => {
               setTitle(val);
@@ -156,30 +160,10 @@ export default function ResolutionsScreen() {
             <Text style={[styles.errorText, { color: theme.danger }]}>{titleError}</Text>
           )}
         </View>
-        <View style={styles.row}>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.cancelBtn,
-              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => setModalOpen(false)}
-          >
-            <Text style={[styles.cancelText, { color: theme.text }]}>Cancel</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.saveBtn,
-              { backgroundColor: theme.primary },
-              pressed && styles.pressed,
-            ]}
-            onPress={handleCreate}
-          >
-            <Text style={[styles.saveText, { color: theme.primaryText }]}>Save</Text>
-          </Pressable>
-        </View>
+        <DoraActions
+          onCancel={() => setModalOpen(false)}
+          onConfirm={handleCreate}
+        />
       </AnimatedModal>
 
       <ConfirmDialog
@@ -202,7 +186,7 @@ export default function ResolutionsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, gap: 10 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 26 },
+  title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 28 },
   subtitle: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 13 },
   addBtn: {
     minHeight: 44,
@@ -214,18 +198,24 @@ const styles = StyleSheet.create({
   addBtnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13 },
   list: { gap: 10, paddingBottom: 116 },
   emptyCard: {
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
     padding: 24,
     alignItems: 'center',
     gap: 6,
   },
   emptyTitle: { fontFamily: 'Fredoka_500Medium', fontSize: 17 },
   empty: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, textAlign: 'center' },
+  statusBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
   card: {
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1,
+    borderRadius: 22,
+    overflow: 'hidden',
+    paddingVertical: 14,
+    paddingRight: 10,
+    paddingLeft: 18,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -241,10 +231,10 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 6,
   },
-  delBtn: { minHeight: 44, minWidth: 52, alignItems: 'center', justifyContent: 'center' },
+  delBtn: { minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   delText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
-  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 23 },
-  modalHint: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13 },
+  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 24, textAlign: 'center' },
+  modalHint: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, textAlign: 'center' },
   fieldGroup: { gap: 6 },
   fieldLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   input: {

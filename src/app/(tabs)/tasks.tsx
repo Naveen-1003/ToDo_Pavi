@@ -1,11 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
@@ -14,9 +12,19 @@ import { createTask, deleteTask, toggleTaskComplete } from '../../services/dataS
 import { cancelEntityNotifications, scheduleTaskAlerts } from '../../notifications/notificationService';
 import { filterTasks, TaskFilter } from '../../utils/taskFilters';
 import { ScreenShell } from '../../components/ScreenShell';
-import { getTheme } from '../../theme/themes';
+import { getTheme, ThemeTokens } from '../../theme/themes';
+import { withAlpha } from '../../theme/colors';
 import { playThemeChime, triggerMoodHaptic } from '../../utils/soundPlayer';
 import { AnimatedModal, ConfirmDialog } from '../../components/AnimatedModal';
+import {
+  AnimatedCheckbox,
+  AnimatedChip,
+  FadeColorText,
+  PressableScale,
+  Reveal,
+} from '../../components/motion';
+import { TaskRow } from '../../db/schema';
+import { DoraActions, DoraInput, EmptyState } from '../../components/doraemon';
 
 const FILTERS: { key: TaskFilter; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -25,6 +33,17 @@ const FILTERS: { key: TaskFilter; label: string }[] = [
   { key: 'upcoming', label: 'Upcoming' },
   { key: 'completed', label: 'Completed' },
 ];
+
+function taskStatus(t: TaskRow, theme: ThemeTokens, now: number) {
+  if (t.is_completed === 1) return { label: 'Completed', color: theme.success, bar: theme.success };
+  if (t.deadline_at == null) return { label: 'No deadline', color: theme.textMuted, bar: theme.surfaceBorder };
+  const time = new Date(t.deadline_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (t.deadline_at < now) return { label: `Overdue · ${time}`, color: theme.danger, bar: theme.danger };
+  const sameDay = new Date(t.deadline_at).toDateString() === new Date(now).toDateString();
+  if (sameDay) return { label: `Today · ${time}`, color: theme.primary, bar: theme.accent };
+  const date = new Date(t.deadline_at).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return { label: `${date} · ${time}`, color: theme.textMuted, bar: theme.surfaceBorder };
+}
 
 export default function TasksScreen() {
   const tasks = useAppStore((s) => s.tasks);
@@ -42,6 +61,10 @@ export default function TasksScreen() {
   const [deadline, setDeadline] = useState(() => new Date(Date.now() + 3600_000));
   const [pickerMode, setPickerMode] = useState<'date' | 'time' | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
+
+  const openCount = useMemo(() => tasks.filter((t) => t.is_completed === 0).length, [tasks]);
+  const doneCount = tasks.length - openCount;
+  const nowMs = Date.now();
 
   const visibleTasks = useMemo(
     () => filterTasks(tasks, filter, search),
@@ -103,8 +126,13 @@ export default function TasksScreen() {
     <ScreenShell page="tasks">
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.text }]}>Tasks</Text>
-          <Pressable
+          <View>
+            <Text style={[styles.title, { color: theme.text }]}>Tasks</Text>
+            <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+              {openCount} open · {doneCount} done
+            </Text>
+          </View>
+          <PressableScale
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.addBtn,
@@ -118,113 +146,94 @@ export default function TasksScreen() {
             }}
           >
             <Text style={[styles.addBtnText, { color: theme.primaryText }]}>+ New Task</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
-        <TextInput
-          style={[
-            styles.search,
-            { backgroundColor: theme.surface, borderColor: theme.surfaceBorder, color: theme.text },
-          ]}
-          placeholder="Search tasks..."
-          placeholderTextColor={theme.textMuted}
-          value={search}
-          onChangeText={setSearch}
-        />
+        <DoraInput placeholder="Search tasks..." value={search} onChangeText={setSearch} />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-          {FILTERS.map((f) => {
-            const active = filter === f.key;
-            return (
-              <Pressable
-                key={f.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={({ pressed }) => [
-                  styles.chip,
-                  { backgroundColor: active ? theme.primary : theme.chipBg },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => setFilter(f.key)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    { color: active ? theme.primaryText : theme.text },
-                  ]}
-                >
-                  {f.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {FILTERS.map((f) => (
+            <AnimatedChip
+              key={f.key}
+              label={f.label}
+              active={filter === f.key}
+              onPress={() => setFilter(f.key)}
+              activeBg={theme.primary}
+              inactiveBg={theme.chipBg}
+              activeText={theme.primaryText}
+              inactiveText={theme.text}
+              style={styles.chip}
+            />
+          ))}
         </ScrollView>
 
-        <ScrollView contentContainerStyle={styles.list}>
+        <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {visibleTasks.length === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>No tasks here</Text>
-              <Text style={[styles.emptyText, { color: theme.textMuted }]}>
-                Tap + New Task to schedule a deadline and reminder.
-              </Text>
-            </View>
+            <Reveal
+              key="empty"
+              style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}
+            >
+              <EmptyState
+                title="No tasks here"
+                message="Tap + New Task to schedule a deadline and reminder."
+              />
+            </Reveal>
           ) : (
-            visibleTasks.map((t) => {
+            visibleTasks.map((t, i) => {
               const done = t.is_completed === 1;
+              const status = taskStatus(t, theme, nowMs);
               return (
-                <View
+                <Reveal
                   key={t.id}
+                  index={i}
+                  list
                   style={[
                     styles.card,
                     { backgroundColor: theme.surface, borderColor: theme.surfaceBorder },
                   ]}
                 >
-                  <Pressable
+                  <View style={[styles.statusBar, { backgroundColor: status.bar }]} />
+                  <PressableScale
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: done }}
-                    style={({ pressed }) => [styles.checkArea, pressed && { opacity: 0.78 }]}
+                    accessibilityLabel={t.title}
+                    style={styles.checkArea}
+                    scaleTo={0.985}
                     onPress={() => handleToggle(t.id, t.is_completed)}
                   >
-                    <View
-                      style={[
-                        styles.checkbox,
-                        { borderColor: theme.primary },
-                        done && { backgroundColor: theme.primary },
-                      ]}
-                    >
-                      {done && (
-                        <Text style={[styles.checkMark, { color: theme.primaryText }]}>✓</Text>
-                      )}
+                    <View style={styles.checkWrap}>
+                      <AnimatedCheckbox
+                        checked={done}
+                        color={theme.primary}
+                        checkColor={theme.primaryText}
+                      />
                     </View>
                     <View style={styles.cardBody}>
-                      <Text
-                        style={[
-                          styles.taskTitle,
-                          { color: done ? theme.textMuted : theme.text },
-                          done && styles.taskTitleDone,
-                        ]}
+                      <FadeColorText
+                        active={done}
+                        from={theme.text}
+                        to={theme.textMuted}
+                        style={[styles.taskTitle, done && styles.taskTitleDone]}
                       >
                         {t.title}
-                      </Text>
+                      </FadeColorText>
                       {t.notes ? (
-                        <Text style={[styles.taskNotes, { color: theme.textMuted }]}>{t.notes}</Text>
-                      ) : null}
-                      {t.deadline_at != null && (
-                        <Text style={[styles.deadlineText, { color: theme.textMuted }]}>
-                          Due {new Date(t.deadline_at).toLocaleString()}
+                        <Text style={[styles.taskNotes, { color: theme.textMuted }]} numberOfLines={2}>
+                          {t.notes}
                         </Text>
-                      )}
+                      ) : null}
+                      <Text style={[styles.deadlineText, { color: status.color }]}>{status.label}</Text>
                     </View>
-                  </Pressable>
-                  <Pressable
+                  </PressableScale>
+                  <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={`Delete ${t.title}`}
                     onPress={() => setPendingDelete({ id: t.id, title: t.title })}
-                    style={({ pressed }) => [styles.delBtn, pressed && styles.pressed]}
+                    style={[styles.delBtn, { borderColor: withAlpha(theme.danger, 0.45) }]}
                   >
                     <Text style={[styles.delText, { color: theme.danger }]}>Delete</Text>
-                  </Pressable>
-                </View>
+                  </PressableScale>
+                </Reveal>
               );
             })
           )}
@@ -243,17 +252,9 @@ export default function TasksScreen() {
 
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Title</Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.chipBg,
-                borderColor: titleError ? theme.danger : theme.surfaceBorder,
-                color: theme.text,
-              },
-            ]}
+          <DoraInput
+            error={Boolean(titleError)}
             placeholder="What needs to get done?"
-            placeholderTextColor={theme.textMuted}
             value={title}
             onChangeText={(val) => {
               setTitle(val);
@@ -267,14 +268,9 @@ export default function TasksScreen() {
 
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Notes (optional)</Text>
-          <TextInput
-            style={[
-              styles.input,
-              styles.multiline,
-              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, color: theme.text },
-            ]}
+          <DoraInput
+            style={styles.multiline}
             placeholder="Extra context, links, or checklist..."
-            placeholderTextColor={theme.textMuted}
             value={notes}
             onChangeText={setNotes}
             multiline
@@ -284,7 +280,7 @@ export default function TasksScreen() {
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Deadline</Text>
           <View style={styles.row}>
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.pickerBtn,
@@ -297,8 +293,8 @@ export default function TasksScreen() {
               <Text style={[styles.pickerBtnText, { color: theme.text }]}>
                 {deadline.toLocaleDateString()}
               </Text>
-            </Pressable>
-            <Pressable
+            </PressableScale>
+            <PressableScale
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.pickerBtn,
@@ -311,7 +307,7 @@ export default function TasksScreen() {
               <Text style={[styles.pickerBtnText, { color: theme.text }]}>
                 {deadline.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </Text>
-            </Pressable>
+            </PressableScale>
           </View>
         </View>
 
@@ -324,30 +320,14 @@ export default function TasksScreen() {
           />
         )}
 
-        <View style={[styles.row, styles.actionRow]}>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.cancelBtn,
-              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => setModalOpen(false)}
-          >
-            <Text style={[styles.cancelBtnText, { color: theme.text }]}>Cancel</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.saveBtn,
-              { backgroundColor: theme.primary },
-              pressed && styles.pressed,
-            ]}
-            onPress={handleSave}
-          >
-            <Text style={[styles.saveBtnText, { color: theme.primaryText }]}>Save Task</Text>
-          </Pressable>
-        </View>
+        <DoraActions
+          confirmLabel="Save Task"
+          onCancel={() => {
+            setPickerMode(null);
+            setModalOpen(false);
+          }}
+          onConfirm={handleSave}
+        />
       </AnimatedModal>
 
       <ConfirmDialog
@@ -370,7 +350,8 @@ export default function TasksScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, gap: 12 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 26 },
+  title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 28 },
+  subtitle: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12.5, marginTop: -2 },
   addBtn: {
     minHeight: 44,
     paddingHorizontal: 16,
@@ -399,8 +380,9 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   list: { gap: 10, paddingBottom: 116 },
   emptyCard: {
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
     padding: 24,
     alignItems: 'center',
     gap: 6,
@@ -408,13 +390,19 @@ const styles = StyleSheet.create({
   emptyTitle: { fontFamily: 'Fredoka_500Medium', fontSize: 17 },
   emptyText: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, textAlign: 'center' },
   card: {
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1,
+    borderRadius: 22,
+    overflow: 'hidden',
+    paddingVertical: 14,
+    paddingRight: 10,
+    paddingLeft: 18,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
+  statusBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
+  checkWrap: { marginTop: 1 },
   checkArea: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 44 },
   checkbox: {
     width: 24,
@@ -431,9 +419,9 @@ const styles = StyleSheet.create({
   taskTitleDone: { textDecorationLine: 'line-through' },
   taskNotes: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13 },
   deadlineText: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12 },
-  delBtn: { minHeight: 44, minWidth: 52, alignItems: 'center', justifyContent: 'center' },
+  delBtn: { minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   delText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
-  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 23 },
+  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 24, textAlign: 'center' },
   fieldGroup: { gap: 6 },
   fieldLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   input: {

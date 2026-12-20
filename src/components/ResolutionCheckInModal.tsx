@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { useAppStore } from '../store/useAppStore';
 import { isResolutionDue } from '../utils/reminderMath';
 import {
@@ -11,6 +10,8 @@ import {
 import { rebuildResolutionBundles } from '../notifications/notificationService';
 import { getTheme } from '../theme/themes';
 import { AnimatedModal } from './AnimatedModal';
+import { DoraButton } from './doraemon';
+import { PressableScale } from './motion';
 import { triggerMoodHaptic } from '../utils/soundPlayer';
 
 export function ResolutionCheckInModal() {
@@ -72,41 +73,20 @@ export function ResolutionCheckInModal() {
       visible={isVisible}
       onClose={feedback ? () => setFeedback(null) : handleDismiss}
       variant="center"
+      mascot={feedback ? 'cheer' : 'happy'}
     >
       {feedback ? (
         <View style={styles.content}>
-          <View style={[styles.iconBadge, { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder }]}>
-            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-              <Circle cx={12} cy={12} r={9} stroke={theme.accent} strokeWidth={2} />
-              <Path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" stroke={theme.accent} strokeWidth={2} strokeLinecap="round" />
-              <Circle cx={9} cy={10} r={1} fill={theme.accent} />
-              <Circle cx={15} cy={10} r={1} fill={theme.accent} />
-            </Svg>
-          </View>
           <Text style={[styles.title, { color: theme.text }]}>You can do it!</Text>
           <Text style={[styles.body, { color: theme.textMuted }]}>{feedback.message}</Text>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.primaryBtn,
-              { backgroundColor: theme.primary },
-              pressed && styles.pressed,
-            ]}
+          <DoraButton
+            label={dueResolution ? 'Next Resolution' : 'Done'}
             onPress={() => setFeedback(null)}
-          >
-            <Text style={[styles.primaryBtnText, { color: theme.primaryText }]}>
-              {dueResolution ? 'Next Resolution' : 'Done'}
-            </Text>
-          </Pressable>
+            style={styles.fullBtn}
+          />
         </View>
       ) : dueResolution ? (
         <View style={styles.content}>
-          <View style={[styles.iconBadge, { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder }]}>
-            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-              <Circle cx={12} cy={12} r={9} stroke={theme.primary} strokeWidth={2} />
-              <Path d="M12 7.5v5l3.2 2" stroke={theme.primary} strokeWidth={2} strokeLinecap="round" />
-            </Svg>
-          </View>
           <Text style={[styles.title, { color: theme.text }]}>Resolution Check-In</Text>
           <Text style={[styles.promptLead, { color: theme.textMuted }]}>
             Are you still following this commitment?
@@ -117,41 +97,21 @@ export function ResolutionCheckInModal() {
               { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder },
             ]}
           >
-            <Text style={[styles.question, { color: theme.text }]}>
-              {dueResolution.title}
-            </Text>
+            <Text style={[styles.question, { color: theme.text }]}>{dueResolution.title}</Text>
           </View>
           <View style={styles.row}>
-            <Pressable
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.actionBtn,
-                { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
-                pressed && styles.pressed,
-              ]}
-              onPress={() => handleAnswer('no')}
-            >
-              <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Not yet</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.actionBtn,
-                { backgroundColor: theme.primary },
-                pressed && styles.pressed,
-              ]}
-              onPress={() => handleAnswer('yes')}
-            >
-              <Text style={[styles.primaryBtnText, { color: theme.primaryText }]}>Yes, I am!</Text>
-            </Pressable>
+            <DoraButton label="Not yet" variant="ghost" flex onPress={() => handleAnswer('no')} />
+            <DoraButton label="Yes, I am!" flex onPress={() => handleAnswer('yes')} />
           </View>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
-            style={({ pressed }) => [styles.dismissBtn, pressed && styles.pressed]}
+            accessibilityLabel="Remind me tomorrow"
+            style={styles.dismissBtn}
+            scaleTo={0.96}
             onPress={handleDismiss}
           >
             <Text style={[styles.dismissText, { color: theme.textMuted }]}>Remind me tomorrow</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       ) : null}
     </AnimatedModal>
@@ -161,67 +121,42 @@ export function ResolutionCheckInModal() {
 const styles = StyleSheet.create({
   content: {
     gap: 12,
-  },
-  iconBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'stretch',
   },
   title: {
     fontFamily: 'Fredoka_600SemiBold',
-    fontSize: 23,
+    fontSize: 24,
+    textAlign: 'center',
   },
   promptLead: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 13,
+    textAlign: 'center',
   },
   quoteBox: {
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: 1.5,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 14,
   },
   question: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontSize: 16,
     lineHeight: 22,
+    textAlign: 'center',
   },
   body: {
     fontFamily: 'PlusJakartaSans_400Regular',
     fontSize: 15,
     lineHeight: 22,
+    textAlign: 'center',
   },
   row: {
     flexDirection: 'row',
     gap: 10,
     marginTop: 4,
   },
-  actionBtn: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  primaryBtn: {
-    minHeight: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  primaryBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 15,
-  },
-  secondaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 15,
-  },
+  fullBtn: { marginTop: 4 },
   dismissBtn: {
     minHeight: 44,
     alignItems: 'center',
@@ -230,9 +165,5 @@ const styles = StyleSheet.create({
   dismissText: {
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 13,
-  },
-  pressed: {
-    opacity: 0.84,
-    transform: [{ scale: 0.97 }],
   },
 });

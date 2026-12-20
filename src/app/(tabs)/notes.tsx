@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useAppStore } from '../../store/useAppStore';
@@ -17,8 +15,11 @@ import {
 } from '../../services/dataService';
 import { NoteRow } from '../../db/schema';
 import { ScreenShell } from '../../components/ScreenShell';
+import { withAlpha } from '../../theme/colors';
 import { getTheme } from '../../theme/themes';
 import { AnimatedModal, ConfirmDialog } from '../../components/AnimatedModal';
+import { AnimatedChip, PressableScale, Reveal } from '../../components/motion';
+import { DoraActions, DoraInput, EmptyState } from '../../components/doraemon';
 
 export default function NotesScreen() {
   const folders = useAppStore((s) => s.noteFolders);
@@ -138,7 +139,7 @@ export default function NotesScreen() {
         <View style={styles.header}>
           <Text style={[styles.title, { color: theme.text }]}>Notes</Text>
           <View style={styles.actions}>
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.secondaryBtn,
@@ -151,8 +152,8 @@ export default function NotesScreen() {
               }}
             >
               <Text style={[styles.secondaryBtnText, { color: theme.text }]}>+ Folder</Text>
-            </Pressable>
-            <Pressable
+            </PressableScale>
+            <PressableScale
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.addBtn,
@@ -162,80 +163,35 @@ export default function NotesScreen() {
               onPress={openNewNote}
             >
               <Text style={[styles.addBtnText, { color: theme.primaryText }]}>+ Note</Text>
-            </Pressable>
+            </PressableScale>
           </View>
         </View>
 
-        <TextInput
-          style={[
-            styles.search,
-            { backgroundColor: theme.surface, borderColor: theme.surfaceBorder, color: theme.text },
-          ]}
-          placeholder="Search notes & folders..."
-          placeholderTextColor={theme.textMuted}
-          value={search}
-          onChangeText={setSearch}
-        />
+        <DoraInput placeholder="Search notes & folders..." value={search} onChangeText={setSearch} />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.chip,
-              { backgroundColor: activeFolderId === 'all' ? theme.primary : theme.chipBg },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => setActiveFolderId('all')}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                { color: activeFolderId === 'all' ? theme.primaryText : theme.text },
-              ]}
-            >
-              All ({notes.length})
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.chip,
-              { backgroundColor: activeFolderId === 'ungrouped' ? theme.primary : theme.chipBg },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => setActiveFolderId('ungrouped')}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                { color: activeFolderId === 'ungrouped' ? theme.primaryText : theme.text },
-              ]}
-            >
-              Ungrouped
-            </Text>
-          </Pressable>
-          {folders.map((f) => {
-            const active = activeFolderId === f.id;
-            return (
-              <Pressable
-                key={f.id}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.chip,
-                  { backgroundColor: active ? theme.primary : theme.chipBg },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => setActiveFolderId(f.id)}
-                onLongPress={() => setPendingDeleteFolder({ id: f.id, name: f.name })}
-              >
-                <Text
-                  style={[styles.chipText, { color: active ? theme.primaryText : theme.text }]}
-                >
-                  {f.name}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {[
+            { id: 'all', label: `All (${notes.length})` },
+            { id: 'ungrouped', label: 'Ungrouped' },
+            ...folders.map((f) => ({ id: f.id, label: f.name })),
+          ].map((c) => (
+            <AnimatedChip
+              key={c.id}
+              label={c.label}
+              active={activeFolderId === c.id}
+              onPress={() => setActiveFolderId(c.id)}
+              onLongPress={
+                c.id === 'all' || c.id === 'ungrouped'
+                  ? undefined
+                  : () => setPendingDeleteFolder({ id: c.id, name: c.label })
+              }
+              activeBg={theme.primary}
+              inactiveBg={theme.chipBg}
+              activeText={theme.primaryText}
+              inactiveText={theme.text}
+              style={styles.chip}
+            />
+          ))}
         </ScrollView>
 
         {folders.length > 0 && (
@@ -244,38 +200,39 @@ export default function NotesScreen() {
           </Text>
         )}
 
-        <ScrollView contentContainerStyle={styles.list}>
+        <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
           {filteredNotes.length === 0 ? (
-            <View style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>No notes here</Text>
-              <Text style={[styles.empty, { color: theme.textMuted }]}>
-                Tap + Note to capture a quick thought or organize with folders.
-              </Text>
-            </View>
+            <Reveal style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
+              <EmptyState
+                title="No notes here"
+                message="Tap + Note to capture a quick thought or organize with folders."
+              />
+            </Reveal>
           ) : (
-            filteredNotes.map((n) => (
-              <Pressable
-                key={n.id}
+            filteredNotes.map((n, i) => (
+              <Reveal key={n.id} index={i} list>
+              <PressableScale
+                scaleTo={0.985}
                 style={({ pressed }) => [
                   styles.card,
-                  { backgroundColor: theme.surface, borderColor: theme.surfaceBorder },
+                  { backgroundColor: theme.surface, borderColor: theme.surfaceBorder, borderBottomColor: withAlpha(theme.primary, 0.3) },
                   pressed && { opacity: 0.9 },
                 ]}
                 onPress={() => openEditNote(n)}
               >
                 <View style={styles.cardTop}>
                   <Text style={[styles.noteTitle, { color: theme.text }]}>{n.title}</Text>
-                  <Pressable
+                  <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel={`Delete ${n.title}`}
                     onPress={(e) => {
                       e.stopPropagation();
                       setPendingDeleteNote({ id: n.id, title: n.title });
                     }}
-                    style={({ pressed }) => [styles.delBtn, pressed && styles.pressed]}
+                    style={[styles.delBtn, { borderColor: withAlpha(theme.danger, 0.45) }]}
                   >
                     <Text style={[styles.delText, { color: theme.danger }]}>Delete</Text>
-                  </Pressable>
+                  </PressableScale>
                 </View>
                 {n.folder_id && folderMap[n.folder_id] && (
                   <Text
@@ -292,7 +249,8 @@ export default function NotesScreen() {
                     {n.body}
                   </Text>
                 ) : null}
-              </Pressable>
+              </PressableScale>
+              </Reveal>
             ))
           )}
         </ScrollView>
@@ -302,17 +260,9 @@ export default function NotesScreen() {
         <Text style={[styles.modalTitle, { color: theme.text }]}>New Folder</Text>
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Folder name</Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.chipBg,
-                borderColor: folderError ? theme.danger : theme.surfaceBorder,
-                color: theme.text,
-              },
-            ]}
+          <DoraInput
+            error={Boolean(folderError)}
             placeholder="e.g. Ideas, Groceries, Journal"
-            placeholderTextColor={theme.textMuted}
             value={folderName}
             onChangeText={(val) => {
               setFolderName(val);
@@ -323,30 +273,11 @@ export default function NotesScreen() {
             <Text style={[styles.errorText, { color: theme.danger }]}>{folderError}</Text>
           )}
         </View>
-        <View style={styles.row}>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.cancelBtn,
-              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => setFolderModal(false)}
-          >
-            <Text style={[styles.cancelBtnText, { color: theme.text }]}>Cancel</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.saveBtn,
-              { backgroundColor: theme.primary },
-              pressed && styles.pressed,
-            ]}
-            onPress={handleCreateFolder}
-          >
-            <Text style={[styles.saveBtnText, { color: theme.primaryText }]}>Create</Text>
-          </Pressable>
-        </View>
+        <DoraActions
+          confirmLabel="Create"
+          onCancel={() => setFolderModal(false)}
+          onConfirm={handleCreateFolder}
+        />
       </AnimatedModal>
 
       <AnimatedModal visible={noteModal} onClose={() => setNoteModal(false)} variant="sheet">
@@ -355,17 +286,9 @@ export default function NotesScreen() {
         </Text>
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Title</Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.chipBg,
-                borderColor: noteError ? theme.danger : theme.surfaceBorder,
-                color: theme.text,
-              },
-            ]}
+          <DoraInput
+            error={Boolean(noteError)}
             placeholder="Note title"
-            placeholderTextColor={theme.textMuted}
             value={noteTitle}
             onChangeText={(val) => {
               setNoteTitle(val);
@@ -378,14 +301,9 @@ export default function NotesScreen() {
         </View>
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Content</Text>
-          <TextInput
-            style={[
-              styles.input,
-              styles.multiline,
-              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, color: theme.text },
-            ]}
+          <DoraInput
+            style={styles.multiline}
             placeholder="Write your note..."
-            placeholderTextColor={theme.textMuted}
             value={noteBody}
             onChangeText={setNoteBody}
             multiline
@@ -393,70 +311,21 @@ export default function NotesScreen() {
         </View>
         <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>Assign to folder</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.chip,
-              { backgroundColor: noteFolderId === null ? theme.primary : theme.chipBg },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => setNoteFolderId(null)}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                { color: noteFolderId === null ? theme.primaryText : theme.text },
-              ]}
-            >
-              Ungrouped
-            </Text>
-          </Pressable>
-          {folders.map((f) => {
-            const active = noteFolderId === f.id;
-            return (
-              <Pressable
-                key={f.id}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.chip,
-                  { backgroundColor: active ? theme.primary : theme.chipBg },
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => setNoteFolderId(f.id)}
-              >
-                <Text
-                  style={[styles.chipText, { color: active ? theme.primaryText : theme.text }]}
-                >
-                  {f.name}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {[{ id: null as string | null, name: 'Ungrouped' }, ...folders].map((f) => (
+            <AnimatedChip
+              key={f.id ?? 'none'}
+              label={f.name}
+              active={noteFolderId === f.id}
+              onPress={() => setNoteFolderId(f.id)}
+              activeBg={theme.primary}
+              inactiveBg={theme.chipBg}
+              activeText={theme.primaryText}
+              inactiveText={theme.text}
+              style={styles.chip}
+            />
+          ))}
         </ScrollView>
-        <View style={[styles.row, styles.actionRow]}>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.cancelBtn,
-              { backgroundColor: theme.chipBg, borderColor: theme.surfaceBorder, borderWidth: 1 },
-              pressed && styles.pressed,
-            ]}
-            onPress={() => setNoteModal(false)}
-          >
-            <Text style={[styles.cancelBtnText, { color: theme.text }]}>Cancel</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.saveBtn,
-              { backgroundColor: theme.primary },
-              pressed && styles.pressed,
-            ]}
-            onPress={handleSaveNote}
-          >
-            <Text style={[styles.saveBtnText, { color: theme.primaryText }]}>Save</Text>
-          </Pressable>
-        </View>
+        <DoraActions onCancel={() => setNoteModal(false)} onConfirm={handleSaveNote} />
       </AnimatedModal>
 
       <ConfirmDialog
@@ -493,7 +362,7 @@ export default function NotesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, gap: 10 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 26 },
+  title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 28 },
   actions: { flexDirection: 'row', gap: 8 },
   addBtn: {
     minHeight: 44,
@@ -532,18 +401,20 @@ const styles = StyleSheet.create({
   hint: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 12 },
   list: { gap: 10, paddingBottom: 116 },
   emptyCard: {
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderBottomWidth: 4,
     padding: 24,
     alignItems: 'center',
     gap: 6,
   },
   emptyTitle: { fontFamily: 'Fredoka_500Medium', fontSize: 17 },
   empty: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, textAlign: 'center' },
-  card: { borderRadius: 18, padding: 14, borderWidth: 1, gap: 6 },
+  card: { borderRadius: 18, padding: 14, borderWidth: 1.5,
+    borderBottomWidth: 4, gap: 6 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   noteTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, flex: 1 },
-  delBtn: { minHeight: 36, minWidth: 52, alignItems: 'flex-end', justifyContent: 'center' },
+  delBtn: { minHeight: 32, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   delText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   folderBadge: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
@@ -554,7 +425,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   noteBody: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, lineHeight: 19 },
-  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 23 },
+  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 24, textAlign: 'center' },
   fieldGroup: { gap: 6 },
   fieldLabel: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 12 },
   input: {

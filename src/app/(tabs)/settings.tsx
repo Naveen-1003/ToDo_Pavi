@@ -2,12 +2,10 @@ import { useState } from 'react';
 import {
   Alert,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Directory, File } from 'expo-file-system';
@@ -24,6 +22,8 @@ import { getTheme, THEMES } from '../../theme/themes';
 import { ThemeId } from '../../db/schema';
 import { playThemeChime, triggerMoodHaptic } from '../../utils/soundPlayer';
 import { AnimatedModal } from '../../components/AnimatedModal';
+import { AnimatedChip, Card, PressableScale, Reveal } from '../../components/motion';
+import { DoraButton, DoraInput, SectionTitle, withAlpha } from '../../components/doraemon';
 
 const THEME_LIST: ThemeId[] = ['pink', 'joy', 'sad', 'angry', 'fear'];
 
@@ -137,107 +137,89 @@ export default function SettingsScreen() {
 
   return (
     <ScreenShell page="settings">
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={[styles.title, { color: theme.text }]}>Settings</Text>
+      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+        <Reveal index={0}>
+          <Text style={[styles.title, { color: theme.text }]}>Settings</Text>
+        </Reveal>
 
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Mood Theme & Chime</Text>
+        <Card index={1}>
+          <SectionTitle>Mood Theme & Chime</SectionTitle>
           <View style={styles.themeGrid}>
             {THEME_LIST.map((id) => {
               const t = THEMES[id];
-              const active = theme.id === id;
               return (
-                <Pressable
+                <AnimatedChip
                   key={id}
-                  style={[
-                    styles.themeChip,
-                    {
-                      backgroundColor: active ? t.primary : theme.chipBg,
-                      borderColor: active ? t.accent : theme.surfaceBorder,
-                    },
-                  ]}
+                  label={t.label}
+                  active={theme.id === id}
                   onPress={() => handleSelectTheme(id)}
-                >
-                  <View style={[styles.swatch, { backgroundColor: t.pageBg.home }]} />
-                  <Text style={[styles.themeChipText, { color: active ? t.primaryText : theme.text }]}>
-                    {t.label}
-                  </Text>
-                </Pressable>
+                  activeBg={t.primary}
+                  inactiveBg={theme.chipBg}
+                  activeText={t.primaryText}
+                  inactiveText={theme.text}
+                  activeBorder={t.accent}
+                  inactiveBorder={theme.surfaceBorder}
+                  style={styles.themeChip}
+                  leading={<View style={[styles.swatch, { backgroundColor: t.pageBg.home }]} />}
+                />
               );
             })}
           </View>
-          <Pressable
-            style={[styles.secondaryBtn, { backgroundColor: theme.chipBg }]}
-            onPress={() => playThemeChime(theme.id)}
-          >
-            <Text style={[styles.secondaryBtnText, { color: theme.text }]}>
-              Preview Current Theme Sound
-            </Text>
-          </Pressable>
-        </View>
+          <DoraButton label="Preview Current Theme Sound" variant="ghost" onPress={() => playThemeChime(theme.id)} />
+        </Card>
 
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Profile</Text>
-          <TextInput
-            style={[styles.input, { borderColor: theme.surfaceBorder, color: theme.text }]}
+        <Card index={2}>
+          <SectionTitle>Profile</SectionTitle>
+          <DoraInput
             value={nameInput}
             onChangeText={setNameInput}
             placeholder="Your name"
             placeholderTextColor={theme.textMuted}
           />
-          <Pressable style={[styles.btn, { backgroundColor: theme.primary }]} onPress={handleSaveName}>
-            <Text style={[styles.btnText, { color: theme.primaryText }]}>Save Name</Text>
-          </Pressable>
-        </View>
+          <DoraButton label="Save Name" variant="primary" onPress={handleSaveName} />
+        </Card>
 
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Resolution & Task Reminders</Text>
+        <Card index={3}>
+          <SectionTitle>Resolution & Task Reminders</SectionTitle>
           <Text style={[styles.label, { color: theme.text }]}>
             Resolution check-in interval (days)
           </Text>
-          <TextInput
-            style={[styles.input, { borderColor: theme.surfaceBorder, color: theme.text }]}
+          <DoraInput
             value={intervalInput}
             onChangeText={setIntervalInput}
             keyboardType="number-pad"
           />
           <Text style={[styles.label, { color: theme.text }]}>Check-in time (HH:MM, 24h)</Text>
-          <TextInput
-            style={[styles.input, { borderColor: theme.surfaceBorder, color: theme.text }]}
+          <DoraInput
             value={timeInput}
             onChangeText={setTimeInput}
             placeholder="09:00"
             placeholderTextColor={theme.textMuted}
           />
-          <Pressable
-            style={[styles.btn, { backgroundColor: theme.primary }]}
-            onPress={handleSaveReminderConfig}
-          >
-            <Text style={[styles.btnText, { color: theme.primaryText }]}>Save Reminder Cadence</Text>
-          </Pressable>
+          <DoraButton label="Save Reminder Cadence" variant="primary" onPress={handleSaveReminderConfig} />
           <View style={styles.switchRow}>
             <Text style={[styles.label, { color: theme.text }]}>Quiet Hours (23:00–07:00)</Text>
-            <Switch value={settings.quiet_hours_enabled === '1'} onValueChange={handleToggleQuiet} />
+            <Switch
+              value={settings.quiet_hours_enabled === '1'}
+              onValueChange={handleToggleQuiet}
+              trackColor={{ false: theme.surfaceBorder, true: withAlpha(theme.primary, 0.55) }}
+              thumbColor={settings.quiet_hours_enabled === '1' ? theme.accent : theme.textMuted}
+            />
           </View>
           <View style={styles.switchRow}>
             <Text style={[styles.label, { color: theme.text }]}>Reduce Motion</Text>
             <Switch
               value={settings.reduce_motion === '1'}
               onValueChange={(v) => setSetting('reduce_motion', v ? '1' : '0')}
+              trackColor={{ false: theme.surfaceBorder, true: withAlpha(theme.primary, 0.55) }}
+              thumbColor={settings.reduce_motion === '1' ? theme.accent : theme.textMuted}
             />
           </View>
-          <Pressable
-            style={[styles.secondaryBtn, { backgroundColor: theme.chipBg }]}
-            onPress={() => Linking.openSettings()}
-          >
-            <Text style={[styles.secondaryBtnText, { color: theme.text }]}>
-              Open System Settings
-            </Text>
-          </Pressable>
-        </View>
+          <DoraButton label="Open System Settings" variant="ghost" onPress={() => Linking.openSettings()} />
+        </Card>
 
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.surfaceBorder }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Backups & Data</Text>
+        <Card index={4}>
+          <SectionTitle>Backups & Data</SectionTitle>
           {backupError && (
             <Text style={[styles.errorText, { color: theme.danger }]}>
               Backup folder error: {backupError}
@@ -248,34 +230,14 @@ export default function SettingsScreen() {
             Folder: {settings.backup_dir_uri ? settings.backup_dir_uri : 'Not set'}
           </Text>
           <View style={styles.row}>
-            <Pressable
-              style={[styles.secondaryBtn, styles.flex, { backgroundColor: theme.chipBg }]}
-              onPress={handlePickFolder}
-            >
-              <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Pick Folder</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.btn, styles.flex, { backgroundColor: theme.primary }]}
-              onPress={handleBackupNow}
-            >
-              <Text style={[styles.btnText, { color: theme.primaryText }]}>Backup Now</Text>
-            </Pressable>
+            <DoraButton label="Pick Folder" variant="ghost" flex onPress={handlePickFolder} />
+            <DoraButton label="Backup Now" variant="primary" flex onPress={handleBackupNow} />
           </View>
           <View style={styles.row}>
-            <Pressable
-              style={[styles.secondaryBtn, styles.flex, { backgroundColor: theme.chipBg }]}
-              onPress={() => exportBackupViaShare().catch((e) => Alert.alert('Error', String(e)))}
-            >
-              <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Export JSON</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.secondaryBtn, styles.flex, { backgroundColor: theme.chipBg }]}
-              onPress={handleImport}
-            >
-              <Text style={[styles.secondaryBtnText, { color: theme.text }]}>Import JSON</Text>
-            </Pressable>
+            <DoraButton label="Export JSON" variant="ghost" flex onPress={() => exportBackupViaShare().catch((e) => Alert.alert('Error', String(e)))} />
+            <DoraButton label="Import JSON" variant="ghost" flex onPress={handleImport} />
           </View>
-        </View>
+        </Card>
       </ScrollView>
 
       <AnimatedModal
@@ -287,7 +249,7 @@ export default function SettingsScreen() {
         <Text style={[styles.modalDesc, { color: theme.textMuted }]}>
           Choose how to import this snapshot onto your device:
         </Text>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.importOption,
@@ -306,8 +268,8 @@ export default function SettingsScreen() {
           <Text style={[styles.importOptionSub, { color: theme.textMuted }]}>
             Keeps your current items and inserts only IDs that don&rsquo;t exist locally.
           </Text>
-        </Pressable>
-        <Pressable
+        </PressableScale>
+        <PressableScale
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.importOption,
@@ -326,14 +288,8 @@ export default function SettingsScreen() {
           <Text style={[styles.importOptionSub, { color: theme.textMuted }]}>
             Clears existing tasks, resolutions, and notes before loading the backup.
           </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.cancelGhost, pressed && styles.pressed]}
-          onPress={() => setPendingImportJson(null)}
-        >
-          <Text style={[styles.cancelGhostText, { color: theme.textMuted }]}>Cancel</Text>
-        </Pressable>
+        </PressableScale>
+        <DoraButton label="Cancel" variant="ghost" onPress={() => setPendingImportJson(null)} />
       </AnimatedModal>
     </ScreenShell>
   );
@@ -341,7 +297,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 16, paddingBottom: 116, gap: 16 },
-  title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 26 },
+  title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 28 },
   card: { borderRadius: 20, padding: 16, gap: 10, borderWidth: 1 },
   sectionTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15 },
   themeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -374,11 +330,11 @@ const styles = StyleSheet.create({
   btnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
   secondaryBtn: { borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
   secondaryBtnText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 14 },
-  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 22 },
-  modalDesc: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, lineHeight: 20 },
+  modalTitle: { fontFamily: 'Fredoka_600SemiBold', fontSize: 24, textAlign: 'center' },
+  modalDesc: { fontFamily: 'PlusJakartaSans_400Regular', fontSize: 14, lineHeight: 20, textAlign: 'center' },
   importOption: {
-    borderRadius: 14,
-    borderWidth: 1,
+    borderRadius: 16,
+    borderWidth: 1.5,
     padding: 14,
     gap: 4,
   },

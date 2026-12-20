@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  Extrapolation,
   SharedValue,
   cancelAnimation,
+  interpolate,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -15,6 +17,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppStore } from '../store/useAppStore';
 import { getTheme } from '../theme/themes';
 import { triggerMoodHaptic } from '../utils/soundPlayer';
+import { PressableScale } from './motion';
+import { DoraBell } from './doraemon';
 
 interface PetalMeta {
   routeName: string;
@@ -24,11 +28,11 @@ interface PetalMeta {
 }
 
 const PETALS: PetalMeta[] = [
-  { routeName: 'index', label: 'Home', angleDeg: 180, radius: 182 },
-  { routeName: 'tasks', label: 'Tasks', angleDeg: 157.5, radius: 186 },
-  { routeName: 'resolutions', label: 'Resolutions', angleDeg: 135, radius: 192 },
-  { routeName: 'notes', label: 'Notes', angleDeg: 112.5, radius: 186 },
-  { routeName: 'settings', label: 'Settings', angleDeg: 90, radius: 182 },
+  { routeName: 'index', label: 'Home', angleDeg: 180, radius: 212 },
+  { routeName: 'tasks', label: 'Tasks', angleDeg: 157.5, radius: 214 },
+  { routeName: 'resolutions', label: 'Resolutions', angleDeg: 135, radius: 218 },
+  { routeName: 'notes', label: 'Notes', angleDeg: 112.5, radius: 214 },
+  { routeName: 'settings', label: 'Settings', angleDeg: 90, radius: 212 },
 ];
 
 function TabIcon({ name, color }: { name: string; color: string }) {
@@ -86,6 +90,7 @@ function TabIcon({ name, color }: { name: string; color: string }) {
 
 interface PetalButtonProps {
   meta: PetalMeta;
+  index: number;
   progress: SharedValue<number>;
   isFocused: boolean;
   bgColor: string;
@@ -96,6 +101,7 @@ interface PetalButtonProps {
 
 function PetalButton({
   meta,
+  index,
   progress,
   isFocused,
   bgColor,
@@ -107,32 +113,53 @@ function PetalButton({
   const tx = Math.cos(rad) * meta.radius;
   const ty = -Math.sin(rad) * meta.radius;
 
-  const animStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [
-      { translateX: tx * progress.value },
-      { translateY: ty * progress.value },
-      { scale: 0.4 + 0.6 * progress.value },
-    ],
-  }));
+  // Each petal starts a little after the previous one, so the arc "unfurls" like a fan.
+  const delay = index * 0.07;
+  const animStyle = useAnimatedStyle(() => {
+    const p = interpolate(progress.value, [delay, 1], [0, 1], {
+      extrapolateLeft: Extrapolation.CLAMP,
+      extrapolateRight: Extrapolation.EXTEND,
+    });
+    return {
+      opacity: Math.min(1, Math.max(0, p * 1.2)),
+      transform: [
+        { translateX: tx * p },
+        { translateY: ty * p },
+        { scale: 0.4 + 0.6 * p },
+        { rotate: `${(1 - Math.min(1, p)) * -35}deg` },
+      ],
+    };
+  });
 
   return (
-    <Animated.View style={[styles.petalWrap, animStyle]} pointerEvents={isFocused || progress ? 'auto' : 'none'}>
-      <Pressable
+    <Animated.View style={[styles.petalWrap, animStyle]} pointerEvents="auto">
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`Go to ${meta.label}`}
         accessibilityState={{ selected: isFocused }}
         onPress={onPress}
-        style={[
-          styles.petal,
-          { backgroundColor: bgColor, borderColor },
-        ]}
+        scaleTo={0.9}
+        style={styles.petalPress}
       >
-        <TabIcon name={meta.routeName} color={textColor} />
-        <Text style={[styles.petalLabel, { color: textColor }]} numberOfLines={1}>
-          {meta.label}
-        </Text>
-      </Pressable>
+        <View style={[styles.petalCircle, { backgroundColor: bgColor, borderColor }]}>
+          <TabIcon name={meta.routeName} color={textColor} />
+          {isFocused && (
+            <View pointerEvents="none" style={styles.petalBell}>
+              <DoraBell size={20} delay={150} />
+            </View>
+          )}
+        </View>
+        <View
+          style={[
+            styles.petalLabelPill,
+            { backgroundColor: bgColor, borderColor },
+          ]}
+        >
+          <Text style={[styles.petalLabel, { color: textColor }]}>
+            {meta.label}
+          </Text>
+        </View>
+      </PressableScale>
     </Animated.View>
   );
 }
@@ -253,13 +280,14 @@ export function CompanionArcTabBar({ state, navigation, navigateToTab }: TabBarP
         pointerEvents="box-none"
       >
         {renderPetals &&
-          PETALS.map((meta) => {
+          PETALS.map((meta, index) => {
             const route = state.routes.find((r) => r.name === meta.routeName);
             const isFocused = activeRoute === meta.routeName;
             return (
               <PetalButton
                 key={meta.routeName}
                 meta={meta}
+                index={index}
                 progress={progress}
                 isFocused={isFocused}
                 bgColor={isFocused ? theme.primary : theme.isDark ? '#1E293B' : '#FFFFFF'}
@@ -273,11 +301,12 @@ export function CompanionArcTabBar({ state, navigation, navigateToTab }: TabBarP
           })}
 
         <Animated.View style={orbAnimStyle}>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel={open ? 'Close navigation menu' : 'Open navigation menu'}
             accessibilityState={{ expanded: open }}
             onPress={toggleOpen}
+            scaleTo={0.88}
             style={[
               styles.orb,
               {
@@ -291,7 +320,11 @@ export function CompanionArcTabBar({ state, navigation, navigateToTab }: TabBarP
             ) : (
               <TabIcon name={activeRoute} color={theme.primaryText} />
             )}
-          </Pressable>
+          </PressableScale>
+          {/* Doraemon's collar bell: re-swings every time the menu toggles */}
+          <View pointerEvents="none" style={styles.orbBell}>
+            <DoraBell key={open ? 'open' : 'closed'} size={22} delay={60} />
+          </View>
         </Animated.View>
       </View>
     </View>
@@ -329,22 +362,31 @@ const styles = StyleSheet.create({
   },
   petalWrap: {
     position: 'absolute',
+    width: 104,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  petal: {
-    minWidth: 76,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    borderRadius: 18,
-    borderWidth: 1.5,
+  petalPress: { alignItems: 'center', gap: 4 },
+  petalCircle: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
     elevation: 6,
   },
+  petalBell: { position: 'absolute', top: -9, right: -5 },
+  petalLabelPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    elevation: 4,
+  },
+  orbBell: { position: 'absolute', bottom: -11, alignSelf: 'center', elevation: 10, zIndex: 10 },
   petalLabel: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontSize: 9.5,
+    fontSize: 10.5,
   },
 });
