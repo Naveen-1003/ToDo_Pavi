@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import {
   ScrollView,
   StyleSheet,
@@ -22,6 +23,7 @@ import { AnimatedChip, PressableScale, Reveal } from '../../components/motion';
 import { DoraActions, DoraInput, EmptyState } from '../../components/doraemon';
 
 export default function NotesScreen() {
+  const focused = useIsFocused();
   const folders = useAppStore((s) => s.noteFolders);
   const notes = useAppStore((s) => s.notes);
   const settings = useAppStore((s) => s.settings);
@@ -206,6 +208,7 @@ export default function NotesScreen() {
               <EmptyState
                 title="No notes here"
                 message="Tap + Note to capture a quick thought or organize with folders."
+                paused={!focused}
               />
             </Reveal>
           ) : (

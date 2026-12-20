@@ -133,7 +133,7 @@ export function AnimatedModal({
               {
                 backgroundColor: theme.dialogBg,
                 borderColor: withAlpha(theme.primary, 0.42),
-                paddingTop: isCenter ? (showMascot ? 52 : 24) : 40,
+                paddingTop: isCenter ? (showMascot ? 54 : 24) : 40,
                 paddingBottom: !isCenter ? Math.max(22, insets.bottom + 16) : 22,
               },
             ]}
@@ -149,7 +149,7 @@ export function AnimatedModal({
             />
             {showMascot && (
               <View pointerEvents="none" style={styles.mascotSlot}>
-                <DoraFace size={78} mood={mascot} delay={120} />
+                <DoraFace size={92} mood={mascot} />
               </View>
             )}
             {!isCenter && <CollarHeader />}
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   },
   mascotSlot: {
     position: 'absolute',
-    top: -46,
+    top: -54,
     left: 0,
     right: 0,
     alignItems: 'center',

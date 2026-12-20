@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { useIsFocused } from 'expo-router';
 import { useAppStore } from '../../store/useAppStore';
 import { createTask, deleteTask, toggleTaskComplete } from '../../services/dataService';
 import { cancelEntityNotifications, scheduleTaskAlerts } from '../../notifications/notificationService';
@@ -46,6 +47,7 @@ function taskStatus(t: TaskRow, theme: ThemeTokens, now: number) {
 }
 
 export default function TasksScreen() {
+  const focused = useIsFocused();
   const tasks = useAppStore((s) => s.tasks);
   const settings = useAppStore((s) => s.settings);
   const refreshData = useAppStore((s) => s.refreshData);
@@ -176,6 +178,7 @@ export default function TasksScreen() {
               <EmptyState
                 title="No tasks here"
                 message="Tap + New Task to schedule a deadline and reminder."
+                paused={!focused}
               />
             </Reveal>
           ) : (

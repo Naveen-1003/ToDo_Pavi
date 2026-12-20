@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import {
   ScrollView,
   StyleSheet,
@@ -20,6 +21,7 @@ import { PressableScale, Reveal } from '../../components/motion';
 import { DoraActions, DoraInput, EmptyState } from '../../components/doraemon';
 
 export default function ResolutionsScreen() {
+  const focused = useIsFocused();
   const resolutions = useAppStore((s) => s.resolutions);
   const settings = useAppStore((s) => s.settings);
   const refreshData = useAppStore((s) => s.refreshData);
@@ -88,6 +90,7 @@ export default function ResolutionsScreen() {
               <EmptyState
                 title="No resolutions yet"
                 message="Example: “I won’t eat ice cream hereafter”."
+                paused={!focused}
               />
             </Reveal>
           ) : (

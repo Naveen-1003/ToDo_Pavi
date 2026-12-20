@@ -127,7 +127,7 @@ export default function OnboardingScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Reveal index={0} style={styles.hero}>
-          <DoraFace size={104} mood={step === 3 ? 'cheer' : 'happy'} delay={80} />
+          <DoraFace size={128} mood={step === 3 ? 'cheer' : 'happy'} interactive />
           <StepDots step={step} />
         </Reveal>
 

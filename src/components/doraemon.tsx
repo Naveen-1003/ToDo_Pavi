@@ -1,23 +1,21 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
   interpolateColor,
-  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withRepeat,
-  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Ellipse, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useAppStore } from '../store/useAppStore';
 import { getTheme, ThemeTokens } from '../theme/themes';
 import { readableOn, withAlpha } from '../theme/colors';
 import { PressableScale } from './motion';
+import { DoramiMascot, DoramiMood } from './DoramiMascot';
 
 export { readableOn, withAlpha };
 
@@ -84,140 +82,40 @@ export function DoraBell({ size = 30, swing = true, delay = 0 }: DoraBellProps) 
 }
 
 /* -------------------------------------------------------------------------- */
-/* DoraFace — the round Doraemon face (themed), blinks and bobs gently         */
+/* DoraFace — Rive-animated Dorami mascot                                     */
 /* -------------------------------------------------------------------------- */
 
-export type DoraMood = 'happy' | 'worried' | 'cheer';
-
-const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
+export type DoraMood = DoramiMood;
 
 interface DoraFaceProps {
   size?: number;
   mood?: DoraMood;
   /** Entrance pop + idle bob + blink. */
   animate?: boolean;
-  /** Entrance delay in ms. */
+  /** Kept for backwards compatibility with existing callers. */
   delay?: number;
+  interactive?: boolean;
+  paused?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-export function DoraFace({ size = 72, mood = 'happy', animate = true, delay = 0, style }: DoraFaceProps) {
-  const { theme, reduce } = useThemeAndMotion();
-  const live = animate && !reduce;
-  const pop = useSharedValue(live ? 0 : 1);
-  const bob = useSharedValue(0);
-  const blink = useSharedValue(1);
-
-  useEffect(() => {
-    if (!live) {
-      pop.value = 1;
-      bob.value = 0;
-      blink.value = 1;
-      return;
-    }
-    pop.value = 0;
-    pop.value = withDelay(delay, withSpring(1, { damping: 8, stiffness: 150, mass: 0.8 }));
-    bob.value = withDelay(
-      delay + 500,
-      withRepeat(
-        withSequence(
-          withTiming(-3, { duration: 1400, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0, { duration: 1400, easing: Easing.inOut(Easing.sin) })
-        ),
-        -1
-      )
-    );
-    blink.value = withDelay(
-      delay + 1400,
-      withRepeat(
-        withSequence(
-          withDelay(2600, withTiming(0.08, { duration: 80 })),
-          withTiming(1, { duration: 120 })
-        ),
-        -1
-      )
-    );
-    return () => {
-      cancelAnimation(pop);
-      cancelAnimation(bob);
-      cancelAnimation(blink);
-    };
-  }, [live, delay, pop, bob, blink]);
-
-  const wrapStyle = useAnimatedStyle(() => ({
-    opacity: Math.min(1, pop.value * 1.6),
-    transform: [
-      { translateY: bob.value + (1 - pop.value) * 16 },
-      { scale: 0.45 + 0.55 * pop.value },
-      { rotate: `${(1 - pop.value) * -12}deg` },
-    ],
-  }));
-
-  const eyeL = useAnimatedProps(() => ({ ry: 11 * blink.value }));
-  const eyeR = useAnimatedProps(() => ({ ry: 11 * blink.value }));
-  const pupilL = useAnimatedProps(() => ({ ry: 3.4 * blink.value }));
-  const pupilR = useAnimatedProps(() => ({ ry: 3.4 * blink.value }));
-
-  const happyEyes = mood !== 'cheer';
-
+export function DoraFace({
+  size = 96,
+  mood = 'happy',
+  animate = true,
+  interactive = false,
+  paused = false,
+  style,
+}: DoraFaceProps) {
   return (
-    <Animated.View style={[{ width: size, height: size * 1.08 }, wrapStyle, style]}>
-      <Svg width={size} height={size * 1.08} viewBox="0 0 100 108">
-        {/* collar */}
-        <Rect x={18} y={88} width={64} height={11} rx={5.5} fill={theme.accent} stroke={INK} strokeWidth={2} />
-        {/* head + face */}
-        <Circle cx={50} cy={48} r={44} fill={theme.primary} stroke={INK} strokeWidth={2.5} />
-        <Ellipse cx={50} cy={58} rx={35} ry={32} fill="#FFFFFF" stroke={INK} strokeWidth={2} />
-
-        {/* eyes */}
-        {happyEyes ? (
-          <>
-            <AnimatedEllipse cx={40} cy={27} rx={9.5} fill="#FFFFFF" stroke={INK} strokeWidth={2} animatedProps={eyeL} />
-            <AnimatedEllipse cx={60} cy={27} rx={9.5} fill="#FFFFFF" stroke={INK} strokeWidth={2} animatedProps={eyeR} />
-            <AnimatedEllipse cx={43.5} cy={30} rx={3.2} fill={INK} animatedProps={pupilL} />
-            <AnimatedEllipse cx={56.5} cy={30} rx={3.2} fill={INK} animatedProps={pupilR} />
-          </>
-        ) : (
-          <>
-            <Path d="M30 29 Q40 17 50 29" stroke={INK} strokeWidth={3} strokeLinecap="round" fill="none" />
-            <Path d="M50 29 Q60 17 70 29" stroke={INK} strokeWidth={3} strokeLinecap="round" fill="none" />
-          </>
-        )}
-
-        {mood === 'worried' && (
-          <>
-            <Path d="M30 12 L48 17" stroke={INK} strokeWidth={2.4} strokeLinecap="round" />
-            <Path d="M70 12 L52 17" stroke={INK} strokeWidth={2.4} strokeLinecap="round" />
-          </>
-        )}
-
-        {/* nose */}
-        <Circle cx={50} cy={44} r={6} fill={theme.accent} stroke={INK} strokeWidth={2} />
-        <Circle cx={48} cy={42} r={1.7} fill="#FFFFFF" fillOpacity={0.85} />
-
-        {/* mouth */}
-        <Line x1={50} y1={50} x2={50} y2={64} stroke={INK} strokeWidth={2} strokeLinecap="round" />
-        {mood === 'worried' ? (
-          <Path d="M34 76 Q50 62 66 76" stroke={INK} strokeWidth={2.4} strokeLinecap="round" fill="none" />
-        ) : mood === 'cheer' ? (
-          <>
-            <Path d="M29 61 Q50 96 71 61 Z" fill={INK} stroke={INK} strokeWidth={2} strokeLinejoin="round" />
-            <Path d="M40 76 Q50 70 60 76 Q50 86 40 76 Z" fill={theme.accent} />
-          </>
-        ) : (
-          <Path d="M27 62 Q50 90 73 62" stroke={INK} strokeWidth={2.4} strokeLinecap="round" fill="none" />
-        )}
-
-        {/* whiskers */}
-        <Path d="M19 52 L3 47 M18 60 L1 60 M19 68 L3 73" stroke={INK} strokeWidth={2} strokeLinecap="round" />
-        <Path d="M81 52 L97 47 M82 60 L99 60 M81 68 L97 73" stroke={INK} strokeWidth={2} strokeLinecap="round" />
-
-        {/* bell */}
-        <Circle cx={50} cy={99} r={7} fill={BELL_GOLD} stroke={BELL_EDGE} strokeWidth={1.8} />
-        <Path d="M44 100.5h12" stroke={BELL_EDGE} strokeWidth={1.4} strokeLinecap="round" />
-        <Circle cx={50} cy={103} r={1.3} fill={BELL_EDGE} />
-      </Svg>
-    </Animated.View>
+    <DoramiMascot
+      size={size}
+      mood={mood}
+      animate={animate}
+      interactive={interactive}
+      paused={paused}
+      style={style}
+    />
   );
 }
 
@@ -448,24 +346,24 @@ const sectionStyles = StyleSheet.create({
 });
 
 /* -------------------------------------------------------------------------- */
-/* EmptyState — Doraemon peeks out when a list is empty                        */
+/* EmptyState — Dorami peeks out when a list is empty                          */
 /* -------------------------------------------------------------------------- */
 
 export function EmptyState({
   title,
   message,
   mood = 'happy',
+  paused = false,
 }: {
   title: string;
   message: string;
   mood?: DoraMood;
+  paused?: boolean;
 }) {
   const { theme } = useThemeAndMotion();
-  // Only the first paint animates; avoids replaying when filters flip lists.
-  const [delay] = useState(100);
   return (
     <View style={emptyStyles.wrap}>
-      <DoraFace size={78} mood={mood} delay={delay} />
+      <DoraFace size={108} mood={mood} interactive paused={paused} />
       <Text style={[emptyStyles.title, { color: theme.text }]}>{title}</Text>
       <Text style={[emptyStyles.text, { color: theme.textMuted }]}>{message}</Text>
     </View>
