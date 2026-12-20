@@ -120,11 +120,11 @@ CREATE INDEX idx_sched_entity ON scheduled_notifications(entity_type, entity_id)
 
 | Theme | Accessible Text / Primary / Surfaces | Ambient (~60 cap) + Confetti (~150 cap) | Channel |
 |---|---|---|---|
-| **Default Pink** | **Per-page Bg:** Home `#FFE4EC` · Tasks `#FFD6E4` · Resolutions `#FFC4D6` · Notes `#FFF0F5` · Settings `#F9CADC`<br>Text `#4A081E` · Primary `#8E123B` · Surface `#FFFFFFE0` | Chroma-keyed treats sprite sheet (cakes, candies, ice cream) + pastel candy confetti pour | `theme_pink_v1` |
-| **Joy** | Bg `#FFF9DB` · Surface `#FFFFFFEB` · Text `#3A2618` · Primary `#9A3412` · Accent `#FFBE0B` | Soft sunbeams + sparkles + gold/ribbon confetti pour | `theme_joy_v1` |
-| **Sad** | Bg `#0F172A` · Surface `#1E293BEB` · Text `#F1F5F9` · Primary `#93C5FD` · Accent `#FBBF24` | Diagonal rain + bottom ripples + mist + gentle starlight droplet pour | `theme_sad_v1` |
-| **Angry** | Bg `#160A0D` · Surface `#2B1016EB` · Text `#FEE2E2` · Primary `#FCA5A5` · Accent `#F97316` | Slow rising embers + steady rim glow (no flash) + gold/coral spark pour | `theme_angry_v1` |
-| **Fear** | Bg `#0B0F1A` · Surface `#1B162CEB` · Text `#E2E8F0` · Primary `#5EEAD4` · Accent `#A78BFA` | Mist + fireflies fleeing touch (no strobe) + lantern firefly pour | `theme_fear_v1` |
+| **Default Pink** | **Per-page Bg:** Home `#FFE4EC` · Tasks `#FFD6E4` · Resolutions `#FFC4D6` · Notes `#FFF0F5` · Settings `#F9CADC`<br>Text `#4A081E` · Primary `#8E123B` · Surface `#FFFFFFE0` | Chroma-keyed treats sprite sheet (cakes, candies, ice cream) + pastel candy confetti pour | `theme_pink_v2` |
+| **Joy** | Bg `#FFF9DB` · Surface `#FFFFFFEB` · Text `#3A2618` · Primary `#9A3412` · Accent `#FFBE0B` | Soft sunbeams + sparkles + gold/ribbon confetti pour | `theme_joy_v2` |
+| **Sad** | Bg `#0F172A` · Surface `#1E293BEB` · Text `#F1F5F9` · Primary `#93C5FD` · Accent `#FBBF24` | Diagonal rain + bottom ripples + mist + gentle starlight droplet pour | `theme_sad_v2` |
+| **Angry** | Bg `#160A0D` · Surface `#2B1016EB` · Text `#FEE2E2` · Primary `#FCA5A5` · Accent `#F97316` | Slow rising embers + steady rim glow (no flash) + gold/coral spark pour | `theme_angry_v2` |
+| **Fear** | Bg `#0B0F1A` · Surface `#1B162CEB` · Text `#E2E8F0` · Primary `#5EEAD4` · Accent `#A78BFA` | Mist + fireflies fleeing touch (no strobe) + lantern firefly pour | `theme_fear_v2` |
 
 *(Verify exact WCAG AA contrast ratios on every pair during Phase 3 implementation.)*
 

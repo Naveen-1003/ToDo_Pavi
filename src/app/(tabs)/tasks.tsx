@@ -15,7 +15,7 @@ import { filterTasks, TaskFilter } from '../../utils/taskFilters';
 import { ScreenShell } from '../../components/ScreenShell';
 import { getTheme, ThemeTokens } from '../../theme/themes';
 import { withAlpha } from '../../theme/colors';
-import { playThemeChime, triggerMoodHaptic } from '../../utils/soundPlayer';
+import { playCongratsSound, triggerMoodHaptic } from '../../utils/soundPlayer';
 import { AnimatedModal, ConfirmDialog } from '../../components/AnimatedModal';
 import {
   AnimatedCheckbox,
@@ -94,7 +94,7 @@ export default function TasksScreen() {
     await refreshData();
     if (nextDone) {
       triggerMoodHaptic(theme.id);
-      playThemeChime(theme.id);
+      playCongratsSound();
       triggerCelebration('task_done', true);
       cancelEntityNotifications('task', id).catch(console.error);
     } else {

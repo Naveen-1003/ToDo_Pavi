@@ -10,9 +10,11 @@ const SOUND_ASSETS: Record<ThemeId, number> = {
   fear: require('../../assets/sounds/fear_chime.wav'),
 };
 
-export function playThemeChime(theme: ThemeId): void {
+const CONGRATS_ASSET: number = require('../../assets/sounds/congrats.wav');
+
+function playOnce(source: number, releaseAfterMs: number): void {
   try {
-    const player = createAudioPlayer(SOUND_ASSETS[theme] ?? SOUND_ASSETS.pink);
+    const player = createAudioPlayer(source);
     player.play();
     setTimeout(() => {
       try {
@@ -20,10 +22,18 @@ export function playThemeChime(theme: ThemeId): void {
       } catch {
         // Ignore cleanup errors
       }
-    }, 2000);
+    }, releaseAfterMs);
   } catch {
     // Ignore audio errors on headless/muted devices
   }
+}
+
+export function playThemeChime(theme: ThemeId): void {
+  playOnce(SOUND_ASSETS[theme] ?? SOUND_ASSETS.pink, 4500);
+}
+
+export function playCongratsSound(): void {
+  playOnce(CONGRATS_ASSET, 4500);
 }
 
 export function triggerMoodHaptic(theme: ThemeId): void {
