@@ -8,31 +8,31 @@ export const THEME_CHANNELS: Record<
 > = {
   pink: {
     id: 'theme_pink_v2',
-    name: 'PocketMood — Lovely Pink',
+    name: 'DearMe — Lovely Pink',
     sound: 'pink_chime.wav',
     lightColor: '#FF8FAB',
   },
   joy: {
     id: 'theme_joy_v2',
-    name: 'PocketMood — Joy',
+    name: 'DearMe — Joy',
     sound: 'joy_chime.wav',
     lightColor: '#FFBE0B',
   },
   sad: {
     id: 'theme_sad_v2',
-    name: 'PocketMood — Sad',
+    name: 'DearMe — Sad',
     sound: 'sad_chime.wav',
     lightColor: '#60A5FA',
   },
   angry: {
     id: 'theme_angry_v2',
-    name: 'PocketMood — Angry',
+    name: 'DearMe — Angry',
     sound: 'angry_chime.wav',
     lightColor: '#EF4444',
   },
   fear: {
     id: 'theme_fear_v2',
-    name: 'PocketMood — Fear',
+    name: 'DearMe — Fear',
     sound: 'fear_chime.wav',
     lightColor: '#2DD4BF',
   },

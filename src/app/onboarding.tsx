@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, ScrollView, ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Keyboard, ScrollView, ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeInRight,
   useAnimatedStyle,
@@ -150,7 +150,8 @@ export default function OnboardingScreen() {
 
           {step === 1 && (
             <>
-              <Text style={[styles.title, { color: theme.text }]}>Welcome to PocketMood</Text>
+              <Image source={require('../../assets/dearme-logo.png')} style={[styles.logo, { borderColor: withAlpha(theme.primary, 0.35) }]} accessibilityLabel="DearMe logo" />
+              <Text style={[styles.title, { color: theme.text }]}>Welcome to DearMe</Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]}>
                 Everything stays offline on your phone. First, what should we call you?
               </Text>
@@ -170,7 +171,7 @@ export default function OnboardingScreen() {
             <>
               <Text style={[styles.title, { color: theme.text }]}>Weekly Backup Folder</Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-                Choose or create a subfolder (for example inside Documents) where PocketMood will
+                Choose or create a subfolder (for example inside Documents) where DearMe will
                 save weekly backups. Android blocks selecting root storage or Downloads directly.
               </Text>
               {pickedFolderName && (
@@ -200,7 +201,7 @@ export default function OnboardingScreen() {
             <>
               <Text style={[styles.title, { color: theme.text }]}>Reminders & Deadlines</Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-                Allow notifications so PocketMood can remind you before task deadlines and check in
+                Allow notifications so DearMe can remind you before task deadlines and check in
                 on your weekly resolutions.
               </Text>
               <DoraButton label="Allow Notifications & Start" onPress={() => handleFinish(true)} />
@@ -242,6 +243,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
   },
+  logo: { width: 96, height: 96, borderRadius: 24, borderWidth: 2, alignSelf: 'center', marginBottom: 10 },
   title: { fontFamily: 'Fredoka_600SemiBold', fontSize: 25, textAlign: 'center' },
   subtitle: {
     fontFamily: 'PlusJakartaSans_400Regular',

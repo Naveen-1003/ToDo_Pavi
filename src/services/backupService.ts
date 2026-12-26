@@ -231,7 +231,7 @@ export async function exportBackupViaShare(): Promise<void> {
   tempFile.write(JSON.stringify(snap, null, 2));
   await Sharing.shareAsync(tempFile.uri, {
     mimeType: 'application/json',
-    dialogTitle: 'Export PocketMood Backup',
+    dialogTitle: 'Export DearMe Backup',
   });
 }
 

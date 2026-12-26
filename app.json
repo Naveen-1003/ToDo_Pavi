@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "PocketMood",
+    "name": "DearMe",
     "slug": "pocketmood",
     "scheme": "pocketmood",
     "version": "1.0.0",
@@ -17,10 +17,9 @@
         "android.permission.SCHEDULE_EXACT_ALARM"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F4B1C2",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundImage": "./assets/android-icon-background.png"
       },
       "predictiveBackGestureEnabled": false
     },
